@@ -1,0 +1,131 @@
+{
+  "version": 2,
+  "skills": {
+    "building-admin-dashboard-customizations": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-dev/skills/building-admin-dashboard-customizations/SKILL.md",
+      "computedHash": "e6e38165546b523df7b21cb37fd55628ee31c7f0014fc135e6ea78740d5a1417"
+    },
+    "building-storefronts": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-dev/skills/building-storefronts/SKILL.md",
+      "computedHash": "1d360ecfde1cc2f77fbeb28c62bd5702a074cf5cc429b489e722c6a8ce79e236"
+    },
+    "building-with-medusa": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-dev/skills/building-with-medusa/SKILL.md",
+      "computedHash": "4c4a92bb0e7b7706861f8c55b133b2f1abfb9bacbc66d73420b3bdbf74448997"
+    },
+    "creating-internal-agents": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-dev/skills/creating-internal-agents/SKILL.md",
+      "computedHash": "7634c7e1963d86c423cfbb98ed984e834b8b0a0f420460707a33cac0fb2ab16e"
+    },
+    "db-generate": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-dev/skills/db-generate/SKILL.md",
+      "computedHash": "ac6eb499cefe18b0160afb4dea55488fd16cb932283d4f28a1bf1bad488057d6"
+    },
+    "db-migrate": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-dev/skills/db-migrate/SKILL.md",
+      "computedHash": "94f3b50a3524f362b3495296f44e5aa9c430c4a996e80035db85884dd0b34da8"
+    },
+    "learning-medusa": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/learn-medusa/skills/learning-medusa/SKILL.md",
+      "computedHash": "117d4a8bad26aaff9b6843087e209ee24a307b2f7e379ef7a3d57ec39df6b4db"
+    },
+    "mcloud-auth": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-cloud/skills/mcloud-auth/SKILL.md",
+      "computedHash": "3bd090e752d2753db332d8062544b709cdfcfed5fa4080113f08a61c037848ea"
+    },
+    "mcloud-deployments": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-cloud/skills/mcloud-deployments/SKILL.md",
+      "computedHash": "3f7c0c8d48c6add31780a8d29c230a0aea931694e37ea959fc8a66cfbe072ab3"
+    },
+    "mcloud-environments": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-cloud/skills/mcloud-environments/SKILL.md",
+      "computedHash": "788df3974b1a29eb09d09eb4351a782914f034a564063123be4505dd7bc0076b"
+    },
+    "mcloud-local": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-cloud/skills/mcloud-local/SKILL.md",
+      "computedHash": "7bcad3c3c1f956a2ee985c8f8b4d0fc73be81a856bb89ab9a4aedb36970b3a72"
+    },
+    "mcloud-logs": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-cloud/skills/mcloud-logs/SKILL.md",
+      "computedHash": "e843ea6eea0e8170a15d97bd644001e6227d986ac3d5f8ba685a8c84981bcd97"
+    },
+    "mcloud-organizations": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-cloud/skills/mcloud-organizations/SKILL.md",
+      "computedHash": "cbb83fb121e1859486a0b6b91e92f58bf11184bf7e3d91d697afcfad6e5ff013"
+    },
+    "mcloud-projects": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-cloud/skills/mcloud-projects/SKILL.md",
+      "computedHash": "9fda1d6b4bc9a42735dd85123341ba894afb4c2ddba3e81476bf666cbabc48f1"
+    },
+    "mcloud-variables": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-cloud/skills/mcloud-variables/SKILL.md",
+      "computedHash": "762074cb18cb538d7d7d62aef047f2e9a3ac75f07e8ca8ee1308e1103ad5f9c6"
+    },
+    "new-user": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-dev/skills/new-user/SKILL.md",
+      "computedHash": "8e61670055cd4bb48f7723a7946803f3ae3c5346abeeae1690069fa9d3a5c4cc"
+    },
+    "storefront-best-practices": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/ecommerce-storefront/skills/storefront-best-practices/SKILL.md",
+      "computedHash": "369856c5ae558bdf168deb6cf1401c0d4768822d160c2c67e03ffda7528a6fa0"
+    },
+    "using-medusa-cloud": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "ba2af48b8854506adbf08670ed9b0fb2f98798c6",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-cloud/skills/using-medusa-cloud/SKILL.md",
+      "computedHash": "9ebaeac2d8b38a6f9e00761b42ddd36ae841435cdc10d4cf20efd71a368605ac"
+    }
+  }
+}
