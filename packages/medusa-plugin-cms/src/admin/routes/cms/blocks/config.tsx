@@ -1,5 +1,6 @@
-import type { Config } from "@puckeditor/core"
+import type { Config, CustomFieldRender } from "@puckeditor/core"
 import type { CSSProperties, ReactNode } from "react"
+import MediaField from "../components/media-field"
 
 const labelStyle: CSSProperties = {
   display: "inline-flex",
@@ -47,6 +48,14 @@ const imageBox = (url?: string): CSSProperties => ({
   backgroundPosition: "center",
 })
 
+const imageField = (label: string) => ({
+  type: "custom" as const,
+  label,
+  render: (({ value, onChange, readOnly }) => (
+    <MediaField value={value} onChange={onChange} readOnly={readOnly} />
+  )) as CustomFieldRender<string>,
+})
+
 const Section = ({
   children,
   style,
@@ -70,11 +79,22 @@ const Section = ({
 
 export const cmsPuckConfig: Config = {
   categories: {
+    layout: {
+      title: "Layout",
+      components: ["Section", "Columns", "Spacer", "Divider"],
+    },
     hero: { title: "Hero", components: ["HeroBanner"] },
     commerce: { title: "Commerce", components: ["ProductShowcase"] },
     content: {
       title: "Content",
-      components: ["ImageTextSplit", "RichText", "FAQAccordion"],
+      components: [
+        "Heading",
+        "ImageTextSplit",
+        "RichText",
+        "FeatureGrid",
+        "ImageGallery",
+        "FAQAccordion",
+      ],
     },
     cta: { title: "Call to action", components: ["CTABanner"] },
   },
@@ -92,7 +112,7 @@ export const cmsPuckConfig: Config = {
       fields: {
         heading: { type: "text", label: "Heading" },
         subheading: { type: "textarea", label: "Subheading" },
-        imageUrl: { type: "text", label: "Background image URL" },
+        imageUrl: imageField("Background image"),
         buttonLabel: { type: "text", label: "Button label" },
         buttonHref: { type: "text", label: "Button link" },
         align: {
@@ -250,7 +270,7 @@ export const cmsPuckConfig: Config = {
       fields: {
         heading: { type: "text", label: "Heading" },
         body: { type: "textarea", label: "Body" },
-        imageUrl: { type: "text", label: "Image URL" },
+        imageUrl: imageField("Image"),
         imagePosition: {
           type: "radio",
           label: "Image position",
@@ -451,6 +471,451 @@ export const cmsPuckConfig: Config = {
                   {buttonLabel}
                 </span>
               )}
+            </div>
+          </Section>
+        )
+      },
+    },
+
+    Section: {
+      label: "Section",
+      defaultProps: {
+        content: [],
+        background: "transparent",
+        padding: "medium",
+        width: "default",
+      },
+      fields: {
+        content: { type: "slot" },
+        background: {
+          type: "radio",
+          label: "Background",
+          options: [
+            { label: "Transparent", value: "transparent" },
+            { label: "Subtle", value: "subtle" },
+            { label: "Dark", value: "dark" },
+          ],
+        },
+        padding: {
+          type: "radio",
+          label: "Vertical padding",
+          options: [
+            { label: "None", value: "none" },
+            { label: "Small", value: "small" },
+            { label: "Medium", value: "medium" },
+            { label: "Large", value: "large" },
+          ],
+        },
+        width: {
+          type: "radio",
+          label: "Content width",
+          options: [
+            { label: "Narrow", value: "narrow" },
+            { label: "Default", value: "default" },
+            { label: "Wide", value: "wide" },
+            { label: "Full", value: "full" },
+          ],
+        },
+      },
+      render: ({ content: Content, background, padding, width }) => {
+        const backgrounds: Record<string, CSSProperties> = {
+          transparent: {},
+          subtle: { background: "#f9fafb" },
+          dark: { background: "#111827", color: "#ffffff" },
+        }
+        const paddings: Record<string, string> = {
+          none: "0px",
+          small: "16px",
+          medium: "36px",
+          large: "64px",
+        }
+        const widths: Record<string, number | undefined> = {
+          narrow: 720,
+          default: 1120,
+          wide: 1400,
+          full: undefined,
+        }
+
+        return (
+          <div
+            style={{
+              ...backgrounds[String(background ?? "transparent")],
+              padding: `${paddings[String(padding ?? "medium")]} 24px`,
+              fontFamily: "Inter, system-ui, sans-serif",
+            }}
+          >
+            <div
+              style={{
+                maxWidth: widths[String(width ?? "default")],
+                margin: "0 auto",
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+              }}
+            >
+              <Content />
+            </div>
+          </div>
+        )
+      },
+    },
+
+    Columns: {
+      label: "Columns",
+      defaultProps: {
+        columns: "2",
+        gap: "medium",
+        verticalAlign: "top",
+        first: [],
+        second: [],
+        third: [],
+      },
+      fields: {
+        columns: {
+          type: "radio",
+          label: "Columns",
+          options: [
+            { label: "2", value: "2" },
+            { label: "3", value: "3" },
+          ],
+        },
+        gap: {
+          type: "radio",
+          label: "Gap",
+          options: [
+            { label: "Small", value: "small" },
+            { label: "Medium", value: "medium" },
+            { label: "Large", value: "large" },
+          ],
+        },
+        verticalAlign: {
+          type: "radio",
+          label: "Vertical alignment",
+          options: [
+            { label: "Top", value: "top" },
+            { label: "Center", value: "center" },
+            { label: "Bottom", value: "bottom" },
+          ],
+        },
+        first: { type: "slot" },
+        second: { type: "slot" },
+        third: { type: "slot", label: "Third column (used with 3 columns)" },
+      },
+      render: ({
+        columns,
+        gap,
+        verticalAlign,
+        first: First,
+        second: Second,
+        third: Third,
+      }) => {
+        const gaps: Record<string, number> = {
+          small: 16,
+          medium: 28,
+          large: 48,
+        }
+        const alignments: Record<string, CSSProperties["alignItems"]> = {
+          top: "start",
+          center: "center",
+          bottom: "end",
+        }
+        const count = columns === "3" ? 3 : 2
+
+        return (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`,
+              alignItems: alignments[String(verticalAlign ?? "top")],
+              gap: gaps[String(gap ?? "medium")],
+              padding: "24px 28px",
+              fontFamily: "Inter, system-ui, sans-serif",
+            }}
+          >
+            <div>
+              <First />
+            </div>
+            <div>
+              <Second />
+            </div>
+            {count === 3 && (
+              <div>
+                <Third />
+              </div>
+            )}
+          </div>
+        )
+      },
+    },
+
+    Spacer: {
+      label: "Spacer",
+      defaultProps: { height: 48 },
+      fields: {
+        height: { type: "number", label: "Height (px)", min: 0, max: 320, step: 8 },
+      },
+      render: ({ height }) => (
+        <div
+          style={{
+            height: Math.max(0, Number(height) || 0),
+            background:
+              "repeating-linear-gradient(45deg, #f3f4f6 0, #f3f4f6 8px, #ffffff 8px, #ffffff 16px)",
+          }}
+        />
+      ),
+    },
+
+    Divider: {
+      label: "Divider",
+      defaultProps: { inset: "contained", spacing: 24 },
+      fields: {
+        inset: {
+          type: "radio",
+          label: "Width",
+          options: [
+            { label: "Contained", value: "contained" },
+            { label: "Full width", value: "full" },
+          ],
+        },
+        spacing: {
+          type: "number",
+          label: "Vertical spacing (px)",
+          min: 0,
+          max: 160,
+          step: 4,
+        },
+      },
+      render: ({ inset, spacing }) => (
+        <div
+          style={{
+            padding: inset === "full" ? 0 : "0 28px",
+            margin: `${Number(spacing) || 0}px 0`,
+          }}
+        >
+          <hr
+            style={{
+              margin: 0,
+              border: 0,
+              borderTop: "1px solid #e5e7eb",
+            }}
+          />
+        </div>
+      ),
+    },
+
+    Heading: {
+      label: "Heading",
+      defaultProps: {
+        heading: "Section heading",
+        subheading: "Optional supporting copy for this section.",
+        level: "h2",
+        align: "left",
+      },
+      fields: {
+        heading: { type: "text", label: "Heading" },
+        subheading: { type: "textarea", label: "Subheading" },
+        level: {
+          type: "radio",
+          label: "Size",
+          options: [
+            { label: "Large", value: "h1" },
+            { label: "Medium", value: "h2" },
+            { label: "Small", value: "h3" },
+          ],
+        },
+        align: {
+          type: "radio",
+          label: "Alignment",
+          options: [
+            { label: "Left", value: "left" },
+            { label: "Center", value: "center" },
+          ],
+        },
+      },
+      render: ({ heading, subheading, level, align }) => {
+        const sizes: Record<string, number> = { h1: 36, h2: 28, h3: 22 }
+        const centered = align === "center"
+
+        return (
+          <Section
+            style={{
+              textAlign: centered ? "center" : "left",
+              alignItems: centered ? "center" : "flex-start",
+            }}
+          >
+            <h2
+              style={{
+                ...headingStyle,
+                fontSize: sizes[String(level ?? "h2")],
+              }}
+            >
+              {heading}
+            </h2>
+            {subheading && (
+              <p style={{ ...subheadingStyle, maxWidth: 640 }}>{subheading}</p>
+            )}
+          </Section>
+        )
+      },
+    },
+
+    FeatureGrid: {
+      label: "Feature grid",
+      defaultProps: {
+        heading: "Why shop with us",
+        columns: "3",
+        items: [
+          {
+            title: "Free shipping",
+            description: "On every order over the threshold.",
+          },
+          {
+            title: "Easy returns",
+            description: "30 days to change your mind.",
+          },
+          {
+            title: "Built to last",
+            description: "Materials chosen for the long run.",
+          },
+        ],
+      },
+      fields: {
+        heading: { type: "text", label: "Heading" },
+        columns: {
+          type: "radio",
+          label: "Columns",
+          options: [
+            { label: "2", value: "2" },
+            { label: "3", value: "3" },
+            { label: "4", value: "4" },
+          ],
+        },
+        items: {
+          type: "array",
+          label: "Features",
+          arrayFields: {
+            title: { type: "text", label: "Title" },
+            description: { type: "textarea", label: "Description" },
+          },
+          defaultItemProps: {
+            title: "Feature",
+            description: "Describe the benefit.",
+          },
+          getItemSummary: (item) => String(item.title ?? "Feature"),
+        },
+      },
+      render: ({ heading, columns, items }) => {
+        const count = Math.min(Math.max(Number(columns) || 3, 2), 4)
+
+        return (
+          <Section>
+            {heading && <h2 style={{ ...headingStyle, fontSize: 24 }}>{heading}</h2>}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`,
+                gap: 16,
+              }}
+            >
+              {(Array.isArray(items) ? items : []).map((item, index) => (
+                <div
+                  key={index}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                    padding: 18,
+                    borderRadius: 12,
+                    border: "1px solid #e5e7eb",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 999,
+                      background: "#111827",
+                      color: "#ffffff",
+                      fontSize: 13,
+                      fontWeight: 600,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {index + 1}
+                  </span>
+                  <span style={{ fontSize: 15, fontWeight: 600 }}>
+                    {String(item?.title ?? "")}
+                  </span>
+                  <span style={subheadingStyle}>
+                    {String(item?.description ?? "")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Section>
+        )
+      },
+    },
+
+    ImageGallery: {
+      label: "Image gallery",
+      defaultProps: {
+        heading: "From the studio",
+        columns: "3",
+        items: [
+          { imageUrl: "", caption: "Image one" },
+          { imageUrl: "", caption: "Image two" },
+          { imageUrl: "", caption: "Image three" },
+        ],
+      },
+      fields: {
+        heading: { type: "text", label: "Heading" },
+        columns: {
+          type: "radio",
+          label: "Columns",
+          options: [
+            { label: "2", value: "2" },
+            { label: "3", value: "3" },
+            { label: "4", value: "4" },
+          ],
+        },
+        items: {
+          type: "array",
+          label: "Images",
+          arrayFields: {
+            imageUrl: imageField("Image"),
+            caption: { type: "text", label: "Caption" },
+          },
+          defaultItemProps: { imageUrl: "", caption: "Caption" },
+          getItemSummary: (item) => String(item.caption ?? "Image"),
+        },
+      },
+      render: ({ heading, columns, items }) => {
+        const count = Math.min(Math.max(Number(columns) || 3, 2), 4)
+
+        return (
+          <Section>
+            {heading && <h2 style={{ ...headingStyle, fontSize: 24 }}>{heading}</h2>}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`,
+                gap: 16,
+              }}
+            >
+              {(Array.isArray(items) ? items : []).map((item, index) => (
+                <div
+                  key={index}
+                  style={{ display: "flex", flexDirection: "column", gap: 8 }}
+                >
+                  <div style={imageBox(String(item?.imageUrl ?? ""))} />
+                  {item?.caption && (
+                    <span style={mutedNote}>{String(item.caption)}</span>
+                  )}
+                </div>
+              ))}
             </div>
           </Section>
         )

@@ -59,6 +59,8 @@ export const updatePageStep = createStep(
       !previous.published_at
     ) {
       update.published_at = new Date()
+    } else if (input.status === PageStatus.DRAFT && previous.published_at) {
+      update.published_at = null
     }
 
     const page = await service.updateCmsPages(update as never)

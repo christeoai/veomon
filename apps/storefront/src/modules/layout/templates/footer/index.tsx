@@ -1,18 +1,159 @@
-import { listCategories } from "@lib/data/categories";
-import { listCollections } from "@lib/data/collections";
+import {
+  listFooterCategories,
+  listFooterCollections,
+} from "@lib/data/layout";
+import SiteLink from "@modules/layout/components/site-link";
+import type { SiteFooterColumn, SiteLayout } from "@modules/layout/types";
 import { Text, clx } from "@modules/common/components/ui";
 
+import Image from "next/image";
 import LocalizedClientLink from "@modules/common/components/localized-client-link";
 import MedusaCTA from "@modules/layout/components/medusa-cta";
 
-export default async function Footer() {
-  const [{ collections }, productCategories] = await Promise.all([
-    listCollections({ fields: "id,handle,title" }),
-    listCategories({
-      fields:
-        "id,name,handle,parent_category_id,category_children.id,category_children.name,category_children.handle",
-    }),
+type FooterCategories = Awaited<ReturnType<typeof listFooterCategories>>;
+type FooterCollections = Awaited<ReturnType<typeof listFooterCollections>>;
+
+const CategoriesColumn = ({
+  categories,
+}: {
+  categories: FooterCategories;
+}) => {
+  if (!categories?.length) {
+    return null;
+  }
+
+  return (
+    <ul className="grid grid-cols-1 gap-2" data-testid="footer-categories">
+      {categories.slice(0, 6).map((c) => {
+        if (c.parent_category_id) {
+          return;
+        }
+
+        // An empty child list would still render an empty nested <ul> and
+        // promote the parent to the bold style.
+        const children = c.category_children?.length
+          ? c.category_children.map((child) => ({
+              name: child.name,
+              handle: child.handle,
+              id: child.id,
+            }))
+          : null;
+
+        return (
+          <li
+            className="flex flex-col gap-2 text-ui-fg-subtle txt-small"
+            key={c.id}
+          >
+            <LocalizedClientLink
+              className={clx(
+                "hover:text-ui-fg-base",
+                children && "txt-small-plus"
+              )}
+              href={`/categories/${c.handle}`}
+              data-testid="category-link"
+            >
+              {c.name}
+            </LocalizedClientLink>
+            {children && (
+              <ul className="grid grid-cols-1 ml-3 gap-2">
+                {children &&
+                  children.map((child) => (
+                    <li key={child.id}>
+                      <LocalizedClientLink
+                        className="hover:text-ui-fg-base"
+                        href={`/categories/${child.handle}`}
+                        data-testid="category-link"
+                      >
+                        {child.name}
+                      </LocalizedClientLink>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+const CollectionsColumn = ({
+  collections,
+}: {
+  collections: FooterCollections;
+}) => {
+  if (!collections?.length) {
+    return null;
+  }
+
+  return (
+    <ul
+      className={clx("grid grid-cols-1 gap-2 text-ui-fg-subtle txt-small", {
+        "grid-cols-2": collections.length > 3,
+      })}
+    >
+      {collections.slice(0, 6).map((c) => (
+        <li key={c.id}>
+          <LocalizedClientLink
+            className="hover:text-ui-fg-base"
+            href={`/collections/${c.handle}`}
+          >
+            {c.title}
+          </LocalizedClientLink>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+const FooterColumn = ({
+  column,
+  categories,
+  collections,
+}: {
+  column: SiteFooterColumn;
+  categories: FooterCategories;
+  collections: FooterCollections;
+}) => {
+  if (column.source === "categories" && !categories?.length) {
+    return null;
+  }
+
+  if (column.source === "collections" && !collections?.length) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-col gap-y-2">
+      <span className="txt-small-plus txt-ui-fg-base">{column.title}</span>
+      {column.source === "categories" && (
+        <CategoriesColumn categories={categories} />
+      )}
+      {column.source === "collections" && (
+        <CollectionsColumn collections={collections} />
+      )}
+      {column.source === "links" && column.links.length > 0 && (
+        <ul className="grid grid-cols-1 gap-y-2 text-ui-fg-subtle txt-small">
+          {column.links.map((link, index) => (
+            <li key={`${link.type}-${link.value}-${index}`}>
+              <SiteLink link={link} className="hover:text-ui-fg-base" />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
+
+export default async function Footer({ layout }: { layout: SiteLayout }) {
+  const [collections, productCategories] = await Promise.all([
+    listFooterCollections(),
+    listFooterCategories(),
   ]);
+
+  const copyright =
+    layout.copyright?.trim() ||
+    `© ${new Date().getFullYear()} ${layout.brand_name}. All rights reserved.`;
 
   return (
     <footer className="border-t border-ui-border-base w-full">
@@ -23,199 +164,49 @@ export default async function Footer() {
               href="/"
               className="txt-compact-xlarge-plus text-ui-fg-subtle hover:text-ui-fg-base uppercase"
             >
-              Medusa Store
+              {layout.logo_url ? (
+                <Image
+                  src={layout.logo_url}
+                  alt={layout.brand_name}
+                  width={160}
+                  height={32}
+                  className="h-8 w-auto object-contain"
+                />
+              ) : (
+                layout.brand_name
+              )}
             </LocalizedClientLink>
           </div>
           <div className="text-small-regular gap-10 md:gap-x-16 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
-            {productCategories && productCategories?.length > 0 && (
-              <div className="flex flex-col gap-y-2">
-                <span className="txt-small-plus txt-ui-fg-base">
-                  Categories
-                </span>
-                <ul
-                  className="grid grid-cols-1 gap-2"
-                  data-testid="footer-categories"
-                >
-                  {productCategories?.slice(0, 6).map((c) => {
-                    if (c.parent_category_id) {
-                      return;
-                    }
-
-                    const children =
-                      c.category_children?.map((child) => ({
-                        name: child.name,
-                        handle: child.handle,
-                        id: child.id,
-                      })) || null;
-
-                    return (
-                      <li
-                        className="flex flex-col gap-2 text-ui-fg-subtle txt-small"
-                        key={c.id}
-                      >
-                        <LocalizedClientLink
-                          className={clx(
-                            "hover:text-ui-fg-base",
-                            children && "txt-small-plus"
-                          )}
-                          href={`/categories/${c.handle}`}
-                          data-testid="category-link"
-                        >
-                          {c.name}
-                        </LocalizedClientLink>
-                        {children && (
-                          <ul className="grid grid-cols-1 ml-3 gap-2">
-                            {children &&
-                              children.map((child) => (
-                                <li key={child.id}>
-                                  <LocalizedClientLink
-                                    className="hover:text-ui-fg-base"
-                                    href={`/categories/${child.handle}`}
-                                    data-testid="category-link"
-                                  >
-                                    {child.name}
-                                  </LocalizedClientLink>
-                                </li>
-                              ))}
-                          </ul>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-            {collections && collections.length > 0 && (
-              <div className="flex flex-col gap-y-2">
-                <span className="txt-small-plus txt-ui-fg-base">
-                  Collections
-                </span>
-                <ul
-                  className={clx(
-                    "grid grid-cols-1 gap-2 text-ui-fg-subtle txt-small",
-                    {
-                      "grid-cols-2": (collections?.length || 0) > 3,
-                    }
-                  )}
-                >
-                  {collections?.slice(0, 6).map((c) => (
-                    <li key={c.id}>
-                      <LocalizedClientLink
-                        className="hover:text-ui-fg-base"
-                        href={`/collections/${c.handle}`}
-                      >
-                        {c.title}
-                      </LocalizedClientLink>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div className="flex flex-col gap-y-2">
-              <span className="txt-small-plus txt-ui-fg-base">
-                Customer service
-              </span>
-              <ul className="grid grid-cols-1 gap-y-2 text-ui-fg-subtle txt-small">
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/shipping"
-                  >
-                    Shipping information
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/returns"
-                  >
-                    Return policy
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/terms"
-                  >
-                    Terms of service
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/privacy"
-                  >
-                    Privacy policy
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/contact"
-                  >
-                    Contact
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/blog"
-                    data-testid="footer-blog-link"
-                  >
-                    Journal
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/search"
-                  >
-                    Search
-                  </LocalizedClientLink>
-                </li>
-              </ul>
-            </div>
-            <div className="flex flex-col gap-y-2">
-              <span className="txt-small-plus txt-ui-fg-base">Medusa</span>
-              <ul className="grid grid-cols-1 gap-y-2 text-ui-fg-subtle txt-small">
-                <li>
-                  <a
-                    href="https://github.com/medusajs"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-ui-fg-base"
-                  >
-                    GitHub
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="https://docs.medusajs.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-ui-fg-base"
-                  >
-                    Documentation
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="https://github.com/medusajs/dtc-starter"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-ui-fg-base"
-                  >
-                    Source code
-                  </a>
-                </li>
-              </ul>
-            </div>
+            {layout.footer_columns.map((column) => (
+              <FooterColumn
+                key={column.title}
+                column={column}
+                categories={productCategories}
+                collections={collections}
+              />
+            ))}
           </div>
         </div>
+
+        {layout.social_links.length > 0 && (
+          <div className="flex flex-wrap gap-x-6 gap-y-2 pb-8 text-ui-fg-subtle txt-small">
+            {layout.social_links.map((social) => (
+              <a
+                key={`${social.label}-${social.href}`}
+                href={social.href}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-ui-fg-base"
+              >
+                {social.label}
+              </a>
+            ))}
+          </div>
+        )}
+
         <div className="flex w-full mb-16 justify-between text-ui-fg-muted">
-          <Text className="txt-compact-small">
-            © {new Date().getFullYear()} Medusa Store. All rights reserved.
-          </Text>
+          <Text className="txt-compact-small">{copyright}</Text>
           <MedusaCTA />
         </div>
       </div>

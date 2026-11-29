@@ -1,9 +1,9 @@
 import {
+  Badge,
   Button,
   FocusModal,
   Input,
   Label,
-  Select,
   Text,
   Textarea,
 } from "@medusajs/ui"
@@ -78,24 +78,41 @@ const PageSettings = ({
               </Text>
             </div>
 
-            <div className="flex flex-col gap-y-2">
-              <Label size="small" weight="plus">
-                Status
-              </Label>
-              <Select
-                value={draft.status}
-                onValueChange={(value) =>
-                  update("status", value as CmsPageStatus)
-                }
-              >
-                <Select.Trigger>
-                  <Select.Value />
-                </Select.Trigger>
-                <Select.Content>
-                  <Select.Item value="draft">Draft</Select.Item>
-                  <Select.Item value="published">Published</Select.Item>
-                </Select.Content>
-              </Select>
+            <div className="flex flex-col gap-y-3 rounded-lg border border-ui-border-base p-4">
+              <div className="flex items-center justify-between">
+                <Label size="small" weight="plus">
+                  Status
+                </Label>
+                <Badge
+                  size="2xsmall"
+                  color={draft.status === "published" ? "green" : "orange"}
+                >
+                  {draft.status === "published" ? "Published" : "Draft"}
+                </Badge>
+              </div>
+              <div className="flex items-center gap-x-2">
+                <Button
+                  size="small"
+                  type="button"
+                  variant={draft.status === "published" ? "primary" : "secondary"}
+                  onClick={() => update("status", "published")}
+                >
+                  Publish
+                </Button>
+                <Button
+                  size="small"
+                  type="button"
+                  variant={draft.status === "draft" ? "primary" : "secondary"}
+                  onClick={() => update("status", "draft")}
+                >
+                  Unpublish
+                </Button>
+              </div>
+              <Text size="small" className="text-ui-fg-muted">
+                {draft.status === "published"
+                  ? `Live at /p/${draft.slug || "<slug>"} and served by the Store API.`
+                  : "Unpublished pages are hidden from the Store API, so the storefront returns 404 until the page is published again."}
+              </Text>
             </div>
 
             <div className="flex flex-col gap-y-4 rounded-lg border border-ui-border-base p-4">

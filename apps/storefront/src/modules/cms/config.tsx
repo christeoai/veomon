@@ -87,11 +87,22 @@ const renderRichText = (content?: string | null) => {
 
 export const cmsConfig: Config = {
   categories: {
+    layout: {
+      title: "Layout",
+      components: ["Section", "Columns", "Spacer", "Divider"],
+    },
     hero: { title: "Hero", components: ["HeroBanner"] },
     commerce: { title: "Commerce", components: ["ProductShowcase"] },
     content: {
       title: "Content",
-      components: ["ImageTextSplit", "RichText", "FAQAccordion"],
+      components: [
+        "Heading",
+        "ImageTextSplit",
+        "RichText",
+        "FeatureGrid",
+        "ImageGallery",
+        "FAQAccordion",
+      ],
     },
     cta: { title: "Call to action", components: ["CTABanner"] },
   },
@@ -415,6 +426,429 @@ export const cmsConfig: Config = {
                   {buttonLabel}
                 </CmsLink>
               )}
+            </div>
+          </section>
+        )
+      },
+    },
+
+    Section: {
+      label: "Section",
+      defaultProps: {
+        content: [],
+        background: "transparent",
+        padding: "medium",
+        width: "default",
+      },
+      fields: {
+        content: { type: "slot" },
+        background: {
+          type: "radio",
+          label: "Background",
+          options: [
+            { label: "Transparent", value: "transparent" },
+            { label: "Subtle", value: "subtle" },
+            { label: "Dark", value: "dark" },
+          ],
+        },
+        padding: {
+          type: "radio",
+          label: "Vertical padding",
+          options: [
+            { label: "None", value: "none" },
+            { label: "Small", value: "small" },
+            { label: "Medium", value: "medium" },
+            { label: "Large", value: "large" },
+          ],
+        },
+        width: {
+          type: "radio",
+          label: "Content width",
+          options: [
+            { label: "Narrow", value: "narrow" },
+            { label: "Default", value: "default" },
+            { label: "Wide", value: "wide" },
+            { label: "Full", value: "full" },
+          ],
+        },
+      },
+      render: ({ content: Content, background, padding, width }) => {
+        const backgrounds: Record<string, string> = {
+          transparent: "",
+          subtle: "bg-ui-bg-subtle",
+          dark: "bg-gray-900 text-white",
+        }
+        const paddings: Record<string, string> = {
+          none: "py-0",
+          small: "py-4",
+          medium: "py-8",
+          large: "py-16",
+        }
+        const widths: Record<string, string> = {
+          narrow: "mx-auto w-full max-w-3xl px-6",
+          default: "content-container",
+          wide: "mx-auto w-full max-w-[1400px] px-6",
+          full: "w-full px-6",
+        }
+
+        return (
+          <section
+            className={backgrounds[String(background ?? "transparent")]}
+          >
+            <div
+              className={`${widths[String(width ?? "default")]} ${
+                paddings[String(padding ?? "medium")]
+              }`}
+            >
+              <Content />
+            </div>
+          </section>
+        )
+      },
+    },
+
+    Columns: {
+      label: "Columns",
+      defaultProps: {
+        columns: "2",
+        gap: "medium",
+        verticalAlign: "top",
+        first: [],
+        second: [],
+        third: [],
+      },
+      fields: {
+        columns: {
+          type: "radio",
+          label: "Columns",
+          options: [
+            { label: "2", value: "2" },
+            { label: "3", value: "3" },
+          ],
+        },
+        gap: {
+          type: "radio",
+          label: "Gap",
+          options: [
+            { label: "Small", value: "small" },
+            { label: "Medium", value: "medium" },
+            { label: "Large", value: "large" },
+          ],
+        },
+        verticalAlign: {
+          type: "radio",
+          label: "Vertical alignment",
+          options: [
+            { label: "Top", value: "top" },
+            { label: "Center", value: "center" },
+            { label: "Bottom", value: "bottom" },
+          ],
+        },
+        first: { type: "slot" },
+        second: { type: "slot" },
+        third: { type: "slot", label: "Third column (used with 3 columns)" },
+      },
+      render: ({
+        columns,
+        gap,
+        verticalAlign,
+        first: First,
+        second: Second,
+        third: Third,
+      }) => {
+        const gaps: Record<string, string> = {
+          small: "gap-4",
+          medium: "gap-8",
+          large: "gap-12",
+        }
+        const alignments: Record<string, string> = {
+          top: "items-start",
+          center: "items-center",
+          bottom: "items-end",
+        }
+        const layouts: Record<string, string> = {
+          "2": "grid-cols-1 small:grid-cols-2",
+          "3": "grid-cols-1 small:grid-cols-3",
+        }
+
+        return (
+          <section className="content-container py-8">
+            <div
+              className={`grid ${layouts[String(columns ?? "2")] ?? layouts["2"]} ${
+                gaps[String(gap ?? "medium")] ?? gaps.medium
+              } ${alignments[String(verticalAlign ?? "top")] ?? alignments.top}`}
+            >
+              <div className="flex flex-col">
+                <First />
+              </div>
+              <div className="flex flex-col">
+                <Second />
+              </div>
+              {columns === "3" && (
+                <div className="flex flex-col">
+                  <Third />
+                </div>
+              )}
+            </div>
+          </section>
+        )
+      },
+    },
+
+    Spacer: {
+      label: "Spacer",
+      defaultProps: { height: 48 },
+      fields: {
+        height: { type: "number", label: "Height (px)", min: 0, max: 320, step: 8 },
+      },
+      render: ({ height }) => (
+        <div
+          aria-hidden
+          style={{ height: Math.max(0, Number(height) || 0) }}
+        />
+      ),
+    },
+
+    Divider: {
+      label: "Divider",
+      defaultProps: { inset: "contained", spacing: 24 },
+      fields: {
+        inset: {
+          type: "radio",
+          label: "Width",
+          options: [
+            { label: "Contained", value: "contained" },
+            { label: "Full width", value: "full" },
+          ],
+        },
+        spacing: {
+          type: "number",
+          label: "Vertical spacing (px)",
+          min: 0,
+          max: 160,
+          step: 4,
+        },
+      },
+      render: ({ inset, spacing }) => {
+        const margin = Math.max(0, Number(spacing) || 0)
+
+        return (
+          <div
+            className={inset === "full" ? "w-full" : "content-container"}
+            style={{ marginTop: margin, marginBottom: margin }}
+          >
+            <hr className="border-t border-ui-border-base" />
+          </div>
+        )
+      },
+    },
+
+    Heading: {
+      label: "Heading",
+      defaultProps: {
+        heading: "Section heading",
+        subheading: "Optional supporting copy for this section.",
+        level: "h2",
+        align: "left",
+      },
+      fields: {
+        heading: { type: "text", label: "Heading" },
+        subheading: { type: "textarea", label: "Subheading" },
+        level: {
+          type: "radio",
+          label: "Size",
+          options: [
+            { label: "Large", value: "h1" },
+            { label: "Medium", value: "h2" },
+            { label: "Small", value: "h3" },
+          ],
+        },
+        align: {
+          type: "radio",
+          label: "Alignment",
+          options: [
+            { label: "Left", value: "left" },
+            { label: "Center", value: "center" },
+          ],
+        },
+      },
+      render: ({ heading, subheading, level, align }) => {
+        const sizes: Record<string, string> = {
+          h1: "txt-compact-xlarge-plus",
+          h2: "txt-compact-large-plus",
+          h3: "txt-compact-medium-plus",
+        }
+        const centered = align === "center"
+
+        return (
+          <section className="content-container py-10">
+            <div
+              className={`flex max-w-3xl flex-col gap-y-3 ${
+                centered ? "mx-auto items-center text-center" : ""
+              }`}
+            >
+              <h2 className={sizes[String(level ?? "h2")] ?? sizes.h2}>
+                {heading}
+              </h2>
+              {subheading && (
+                <Text className="txt-medium text-ui-fg-subtle">
+                  {String(subheading)}
+                </Text>
+              )}
+            </div>
+          </section>
+        )
+      },
+    },
+
+    FeatureGrid: {
+      label: "Feature grid",
+      defaultProps: {
+        heading: "Why shop with us",
+        columns: "3",
+        items: [
+          {
+            title: "Free shipping",
+            description: "On every order over the threshold.",
+          },
+          {
+            title: "Easy returns",
+            description: "30 days to change your mind.",
+          },
+          {
+            title: "Built to last",
+            description: "Materials chosen for the long run.",
+          },
+        ],
+      },
+      fields: {
+        heading: { type: "text", label: "Heading" },
+        columns: {
+          type: "radio",
+          label: "Columns",
+          options: [
+            { label: "2", value: "2" },
+            { label: "3", value: "3" },
+            { label: "4", value: "4" },
+          ],
+        },
+        items: {
+          type: "array",
+          label: "Features",
+          arrayFields: {
+            title: { type: "text", label: "Title" },
+            description: { type: "textarea", label: "Description" },
+          },
+          defaultItemProps: {
+            title: "Feature",
+            description: "Describe the benefit.",
+          },
+          getItemSummary: (item) => String(item.title ?? "Feature"),
+        },
+      },
+      render: ({ heading, columns, items }) => {
+        const count = Math.min(Math.max(Number(columns) || 3, 2), 4)
+        const layouts: Record<string, string> = {
+          "2": "grid-cols-1 small:grid-cols-2",
+          "3": "grid-cols-1 small:grid-cols-3",
+          "4": "grid-cols-1 small:grid-cols-2 large:grid-cols-4",
+        }
+
+        return (
+          <section className="content-container py-12">
+            <div className="flex flex-col gap-y-8">
+              {heading && <h2 className="txt-compact-large-plus">{heading}</h2>}
+              <div className={`grid gap-6 ${layouts[String(count)]}`}>
+                {(Array.isArray(items) ? items : []).map((item, index) => (
+                  <div
+                    key={index}
+                    className="flex flex-col gap-y-3 rounded-large border border-ui-border-base p-6"
+                  >
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ui-bg-interactive txt-compact-small-plus text-ui-fg-on-color">
+                      {index + 1}
+                    </span>
+                    <span className="txt-compact-medium-plus">
+                      {String(item?.title ?? "")}
+                    </span>
+                    <Text className="txt-medium text-ui-fg-subtle">
+                      {String(item?.description ?? "")}
+                    </Text>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )
+      },
+    },
+
+    ImageGallery: {
+      label: "Image gallery",
+      defaultProps: {
+        heading: "From the studio",
+        columns: "3",
+        items: [
+          { imageUrl: "", caption: "Image one" },
+          { imageUrl: "", caption: "Image two" },
+          { imageUrl: "", caption: "Image three" },
+        ],
+      },
+      fields: {
+        heading: { type: "text", label: "Heading" },
+        columns: {
+          type: "radio",
+          label: "Columns",
+          options: [
+            { label: "2", value: "2" },
+            { label: "3", value: "3" },
+            { label: "4", value: "4" },
+          ],
+        },
+        items: {
+          type: "array",
+          label: "Images",
+          arrayFields: {
+            imageUrl: { type: "text", label: "Image URL" },
+            caption: { type: "text", label: "Caption" },
+          },
+          defaultItemProps: { imageUrl: "", caption: "Caption" },
+          getItemSummary: (item) => String(item.caption ?? "Image"),
+        },
+      },
+      render: ({ heading, columns, items }) => {
+        const count = Math.min(Math.max(Number(columns) || 3, 2), 4)
+        const layouts: Record<string, string> = {
+          "2": "grid-cols-1 small:grid-cols-2",
+          "3": "grid-cols-1 small:grid-cols-3",
+          "4": "grid-cols-1 small:grid-cols-2 large:grid-cols-4",
+        }
+
+        return (
+          <section className="content-container py-12">
+            <div className="flex flex-col gap-y-8">
+              {heading && <h2 className="txt-compact-large-plus">{heading}</h2>}
+              <div className={`grid gap-4 ${layouts[String(count)]}`}>
+                {(Array.isArray(items) ? items : []).map((item, index) => (
+                  <figure key={index} className="flex flex-col gap-y-2">
+                    <div className="relative aspect-square w-full overflow-hidden rounded-large bg-ui-bg-subtle">
+                      {item?.imageUrl && (
+                        <Image
+                          src={String(item.imageUrl)}
+                          alt={String(item.caption ?? "")}
+                          fill
+                          sizes="(max-width: 1024px) 100vw, 400px"
+                          className="object-cover"
+                        />
+                      )}
+                    </div>
+                    {item?.caption && (
+                      <figcaption className="txt-small text-ui-fg-muted">
+                        {String(item.caption)}
+                      </figcaption>
+                    )}
+                  </figure>
+                ))}
+              </div>
             </div>
           </section>
         )

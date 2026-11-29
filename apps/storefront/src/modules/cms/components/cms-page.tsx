@@ -5,22 +5,63 @@ import { Render } from "@puckeditor/core"
 import { cmsConfig } from "../config"
 import { parseIdList, type CmsRenderMetadata } from "../types"
 
-const collectProductIds = (page: CmsPage): string[] =>
-  (page.content_json?.content ?? []).flatMap((block) =>
-    block.type === "ProductShowcase"
-      ? parseIdList(block.props.productIds)
-      : []
-  )
+type CmsBlockNode = { type: string; props: Record<string, unknown> }
 
-const collectCategoryIds = (page: CmsPage): string[] =>
-  (page.content_json?.content ?? []).flatMap((block) => {
+/**
+ * Walks the page tree. Slot content is stored inline as arrays of blocks on the
+ * parent's props, so product bindings inside Sections and Columns are found too.
+ */
+const forEachBlock = (
+  value: unknown,
+  visit: (block: CmsBlockNode) => void
+): void => {
+  if (Array.isArray(value)) {
+    value.forEach((entry) => forEachBlock(entry, visit))
+    return
+  }
+
+  if (!value || typeof value !== "object") {
+    return
+  }
+
+  const node = value as Record<string, unknown>
+  if (
+    typeof node.type === "string" &&
+    node.props &&
+    typeof node.props === "object"
+  ) {
+    visit(node as unknown as CmsBlockNode)
+    forEachBlock(node.props, visit)
+    return
+  }
+
+  Object.values(node).forEach((entry) => forEachBlock(entry, visit))
+}
+
+const collectProductIds = (page: CmsPage): string[] => {
+  const ids: string[] = []
+  forEachBlock(page.content_json?.content, (block) => {
+    if (block.type === "ProductShowcase") {
+      ids.push(...parseIdList(block.props.productIds))
+    }
+  })
+  return ids
+}
+
+const collectCategoryIds = (page: CmsPage): string[] => {
+  const ids: string[] = []
+  forEachBlock(page.content_json?.content, (block) => {
     if (block.type !== "ProductShowcase") {
-      return []
+      return
     }
 
     const categoryId = String(block.props.categoryId ?? "").trim()
-    return categoryId ? [categoryId] : []
+    if (categoryId) {
+      ids.push(categoryId)
+    }
   })
+  return ids
+}
 
 /**
  * Resolves the products referenced by the page's blocks for the active region,

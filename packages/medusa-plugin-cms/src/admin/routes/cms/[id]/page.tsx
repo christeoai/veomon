@@ -64,6 +64,22 @@ const Editor = ({ page }: { page: CmsPage }) => {
     }
   }
 
+  const unpublish = () => {
+    if (
+      !window.confirm(
+        "Unpublish this page? The Store API will return 404 for this slug until it is published again."
+      )
+    ) {
+      return
+    }
+
+    void persist(
+      dataRef.current,
+      { ...settings, status: "draft" },
+      "Page unpublished"
+    )
+  }
+
   const initialData = (page.content_json ??
     EMPTY_CONTENT) as Parameters<typeof Puck>[0]["data"]
 
@@ -116,6 +132,16 @@ const Editor = ({ page }: { page: CmsPage }) => {
           >
             Save draft
           </Button>
+          {status === "published" && (
+            <Button
+              size="small"
+              variant="secondary"
+              disabled={saving}
+              onClick={unpublish}
+            >
+              Unpublish
+            </Button>
+          )}
         </div>
       </div>
 
