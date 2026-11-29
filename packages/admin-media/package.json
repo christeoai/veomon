@@ -17,9 +17,14 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     }
   },
   "sideEffects": false,
@@ -27,7 +32,7 @@
     "build": "pnpm run build:esm && pnpm run build:cjs && pnpm run build:types",
     "build:esm": "esbuild src/index.ts --bundle --jsx=automatic --format=esm --outfile=dist/index.js --external:@medusajs/* --external:@tanstack/react-query --external:react --external:react/*",
     "build:cjs": "esbuild src/index.ts --bundle --jsx=automatic --format=cjs --outfile=dist/index.cjs --external:@medusajs/* --external:@tanstack/react-query --external:react --external:react/*",
-    "build:types": "tsc -p tsconfig.json",
+    "build:types": "tsc -p tsconfig.json && node scripts/copy-cjs-types.mjs",
     "lint": "eslint src"
   },
   "peerDependencies": {
