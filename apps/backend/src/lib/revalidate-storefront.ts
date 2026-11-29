@@ -15,14 +15,25 @@ export const revalidateStorefront = async (tags: string[]): Promise<void> => {
   }
 
   try {
-    await fetch(`${baseUrl.replace(/\/+$/, "")}/api/revalidate`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-revalidate-secret": secret,
-      },
-      body: JSON.stringify({ tags }),
-      signal: AbortSignal.timeout(REVALIDATE_TIMEOUT_MS),
-    })
+    const response = await fetch(
+      `${baseUrl.replace(/\/+$/, "")}/api/revalidate`,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-revalidate-secret": secret,
+        },
+        body: JSON.stringify({ tags }),
+        signal: AbortSignal.timeout(REVALIDATE_TIMEOUT_MS),
+      }
+    )
+
+    // The storefront answers 400 for a tag it does not know, which is the only
+    // signal that a tag here no longer matches its allowlist.
+    if (!response.ok) {
+      console.warn(
+        `[catalogue-revalidate] storefront rejected purge of ${tags.join(", ")}: ${response.status}`
+      )
+    }
   } catch {}
 }

@@ -31,15 +31,33 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as {
     tags?: unknown
   } | null
+  const tags = body?.tags
 
-  const tags = Array.isArray(body?.tags)
-    ? body.tags.filter(
-        (tag): tag is string =>
-          typeof tag === "string" && ALLOWED_TAGS.has(tag)
-      )
-    : []
+  if (
+    !Array.isArray(tags) ||
+    !tags.every((tag: unknown) => typeof tag === "string")
+  ) {
+    return NextResponse.json(
+      { message: "Expected { tags: string[] }" },
+      { status: 400 }
+    )
+  }
 
-  tags.forEach((tag) => revalidateTag(tag, { expire: 0 }))
+  const purgeTags = tags as string[]
 
-  return NextResponse.json({ revalidated: tags })
+  // Unknown tags are rejected instead of dropped: a typo or a renamed tag on
+  // the writer side has to fail loudly, or the purge never happens and nothing
+  // anywhere reports it.
+  const unknownTags = purgeTags.filter((tag) => !ALLOWED_TAGS.has(tag))
+
+  if (unknownTags.length) {
+    return NextResponse.json(
+      { message: `Unknown cache tag: ${unknownTags.join(", ")}` },
+      { status: 400 }
+    )
+  }
+
+  purgeTags.forEach((tag) => revalidateTag(tag, { expire: 0 }))
+
+  return NextResponse.json({ revalidated: purgeTags })
 }
