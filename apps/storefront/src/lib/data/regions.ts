@@ -2,58 +2,43 @@
 
 import { sdk } from "@lib/config"
 import { HttpTypes } from "@medusajs/types"
-import { getCacheOptions } from "./cookies"
+import { PUBLIC_CONTENT_CACHE } from "./cache"
 
-export const listRegions = async () => {
-  const next = {
-    ...(await getCacheOptions("regions")),
-  }
-
-  return await sdk.client
+export const listRegions = async () =>
+  await sdk.client
     .fetch<{ regions: HttpTypes.StoreRegion[] }>(`/store/regions`, {
       method: "GET",
-      next,
-      cache: "force-cache",
+      ...PUBLIC_CONTENT_CACHE,
     })
     .then(({ regions }) => regions)
-}
 
-export const retrieveRegion = async (id: string) => {
-  const next = {
-    ...(await getCacheOptions(["regions", id].join("-"))),
-  }
-
-  return await sdk.client
+export const retrieveRegion = async (id: string) =>
+  await sdk.client
     .fetch<{ region: HttpTypes.StoreRegion }>(`/store/regions/${id}`, {
       method: "GET",
-      next,
-      cache: "force-cache",
+      ...PUBLIC_CONTENT_CACHE,
     })
     .then(({ region }) => region)
-}
 
-const regionMap = new Map<string, HttpTypes.StoreRegion>()
-
+/**
+ * Resolves the region a country belongs to. The country map is built per call
+ * instead of being memoized at module level: a process-wide map outlives the
+ * cache window, so a renamed region or a newly added country would stay frozen
+ * for the lifetime of the server. `listRegions` is cached for a minute, so the
+ * lookup it feeds is only a small in-memory scan.
+ */
 export const getRegion = async (countryCode: string) => {
-  if (regionMap.has(countryCode)) {
-    return regionMap.get(countryCode)
-  }
-
   const regions = await listRegions()
 
   if (!regions) {
     return null
   }
 
-  regions.forEach((region) => {
-    region.countries?.forEach((c) => {
-      regionMap.set(c?.iso_2 ?? "", region)
-    })
-  })
+  const target = countryCode || "us"
 
-  const region = countryCode
-    ? regionMap.get(countryCode)
-    : regionMap.get("us")
-
-  return region
+  return (
+    regions.find((region) =>
+      region.countries?.some((country) => country?.iso_2 === target)
+    ) ?? null
+  )
 }

@@ -8,6 +8,7 @@
     "experimentalDecorators": true,
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
+    "types": ["node", "jest"],
     "declaration": false,
     "sourceMap": false,
     "inlineSourceMap": true,

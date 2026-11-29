@@ -1,6 +1,7 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { CMS_PAGES_CACHE } from "./cache"
 
 export type CmsBlockType =
   | "HeroBanner"
@@ -41,24 +42,40 @@ export type CmsPageSummary = {
   updated_at?: string | null
 }
 
-export const getCmsPage = async (slug: string): Promise<CmsPage | null> => {
-  return sdk.client
+const requestCmsPage = async (
+  slug: string,
+  init: { cache?: RequestCache; next?: { revalidate?: number } }
+): Promise<CmsPage | null> =>
+  sdk.client
     .fetch<{ page: CmsPage }>(
       `/store/cms/pages/${encodeURIComponent(slug)}`,
       {
         method: "GET",
-        next: { revalidate: 60 },
+        ...init,
       }
     )
     .then(({ page }) => page ?? null)
     .catch(() => null)
-}
+
+/**
+ * Read for /p/<slug>. Unpublished pages must stop rendering immediately, so
+ * this bypasses the Next.js data cache instead of revalidating every 60s.
+ */
+export const getCmsPage = async (slug: string): Promise<CmsPage | null> =>
+  requestCmsPage(slug, { cache: "no-store" })
+
+/**
+ * Read used by the static homepage takeover. It keeps the 60s window but is
+ * tagged, so saving the page in the CMS purges it right away.
+ */
+export const getCmsHomePage = async (): Promise<CmsPage | null> =>
+  requestCmsPage("home", CMS_PAGES_CACHE)
 
 export const listCmsPages = async (): Promise<CmsPageSummary[]> => {
   return sdk.client
     .fetch<{ pages: CmsPageSummary[] }>("/store/cms/pages", {
       method: "GET",
-      next: { revalidate: 60 },
+      ...CMS_PAGES_CACHE,
     })
     .then(({ pages }) => pages ?? [])
     .catch(() => [])

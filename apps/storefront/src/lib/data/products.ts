@@ -5,7 +5,8 @@ import { OptionValueIds } from "@lib/util/product-option-filters"
 import { sortProducts } from "@lib/util/sort-products"
 import { HttpTypes } from "@medusajs/types"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
-import { getAuthHeaders, getCacheOptions } from "./cookies"
+import { PRODUCTS_CACHE } from "./cache"
+import { getAuthHeaders } from "./cookies"
 import { getRegion, retrieveRegion } from "./regions"
 
 type ProductListQueryParams = (HttpTypes.FindParams &
@@ -56,9 +57,14 @@ export const listProducts = async ({
     ...(await getAuthHeaders()),
   }
 
-  const next = {
-    ...(await getCacheOptions("products")),
-  }
+  // A signed-in customer can see customer-group prices. Next folds the
+  // authorization header into the cache key, so such an entry is never shared,
+  // but it would also be useless: it has to track prices, not a fixed window.
+  // Those reads stay uncached; anonymous ones use the public window.
+  const cacheOptions =
+    "authorization" in headers
+      ? ({ cache: "no-store" } as const)
+      : PRODUCTS_CACHE
 
   return sdk.client
     .fetch<{ products: HttpTypes.StoreProduct[]; count: number }>(
@@ -74,8 +80,7 @@ export const listProducts = async ({
           ...queryParams,
         },
         headers,
-        next,
-        cache: "force-cache",
+        ...cacheOptions,
       }
     )
     .then(({ products, count }) => {

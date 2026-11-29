@@ -8,6 +8,8 @@ import {
 } from "@medusajs/framework/utils"
 import CmsModuleService from "../../../../../modules/cms/service"
 import { CMS_MODULE } from "../../../../../modules/cms"
+import { CACHE_TAGS } from "../../../../../lib/cache-tags"
+import { revalidateStorefront } from "../../../../../lib/revalidate-storefront"
 import { slugify } from "../../../../../lib/slugify"
 import type { PageStatus } from "../../../../../types/cms"
 import { deletePageWorkflow } from "../../../../../workflows/delete-page"
@@ -84,6 +86,10 @@ export async function POST(
     },
   })
 
+  // Publishing, unpublishing or editing a page must reach the homepage
+  // takeover and the page list before their 60s window is up.
+  void revalidateStorefront([CACHE_TAGS.pages])
+
   res.json({ page: result })
 }
 
@@ -97,6 +103,8 @@ export async function DELETE(
   const { result } = await deletePageWorkflow(req.scope).run({
     input: { id },
   })
+
+  void revalidateStorefront([CACHE_TAGS.pages])
 
   res.json({ id: result.id, object: "cms_page", deleted: true })
 }

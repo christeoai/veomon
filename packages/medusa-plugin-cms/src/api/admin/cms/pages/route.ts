@@ -8,6 +8,8 @@ import {
 } from "@medusajs/framework/utils"
 import CmsModuleService from "../../../../modules/cms/service"
 import { CMS_MODULE } from "../../../../modules/cms"
+import { CACHE_TAGS } from "../../../../lib/cache-tags"
+import { revalidateStorefront } from "../../../../lib/revalidate-storefront"
 import { slugify } from "../../../../lib/slugify"
 import type { PageStatus } from "../../../../types/cms"
 import { createPageWorkflow } from "../../../../workflows/create-page"
@@ -91,6 +93,10 @@ export async function POST(
         : undefined,
     },
   })
+
+  // A new page can appear in the homepage takeover or the page list before the
+  // 60s window is up.
+  void revalidateStorefront([CACHE_TAGS.pages])
 
   res.status(200).json({ page: result })
 }

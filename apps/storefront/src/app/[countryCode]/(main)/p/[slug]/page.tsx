@@ -9,7 +9,7 @@ type Props = {
   params: Promise<{ countryCode: string; slug: string }>
 }
 
-export const revalidate = 60
+export const dynamic = "force-dynamic"
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { countryCode, slug } = await props.params

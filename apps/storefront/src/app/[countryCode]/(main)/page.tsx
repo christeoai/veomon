@@ -2,7 +2,7 @@ import { Metadata } from "next"
 
 import FeaturedProducts from "@modules/home/components/featured-products"
 import Hero from "@modules/home/components/hero"
-import { getCmsPage } from "@lib/data/cms"
+import { getCmsHomePage } from "@lib/data/cms"
 import { listCollections } from "@lib/data/collections"
 import { getRegion, listRegions } from "@lib/data/regions"
 import { toJsonLd } from "@lib/util/product-structured-data"
@@ -18,7 +18,7 @@ export async function generateMetadata(props: {
 }): Promise<Metadata> {
   const { countryCode } = await props.params
   const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
-  const cmsHome = await getCmsPage("home")
+  const cmsHome = await getCmsHomePage()
 
   if (cmsHome) {
     return {
@@ -56,7 +56,7 @@ export default async function Home(props: {
 
   const region = await getRegion(countryCode)
 
-  const cmsHome = await getCmsPage("home")
+  const cmsHome = await getCmsHomePage()
   if (cmsHome) {
     return <CmsPageView page={cmsHome} countryCode={countryCode} />
   }
