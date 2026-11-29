@@ -32,7 +32,8 @@
     "db:generate": "medusa plugin:db:generate"
   },
   "dependencies": {
-    "@puckeditor/core": "0.24.2"
+    "@puckeditor/core": "0.24.2",
+    "medusa-admin-media": "workspace:*"
   },
   "peerDependencies": {
     "@medusajs/admin-sdk": "2.23.0",

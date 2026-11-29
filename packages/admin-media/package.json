@@ -1,0 +1,54 @@
+{
+  "name": "medusa-admin-media",
+  "version": "0.1.0",
+  "description": "Shared admin media library picker for Medusa v2 plugins",
+  "license": "MIT",
+  "keywords": [
+    "medusa-v2",
+    "medusa-admin",
+    "media"
+  ],
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "pnpm run build:esm && pnpm run build:cjs && pnpm run build:types",
+    "build:esm": "esbuild src/index.ts --bundle --jsx=automatic --format=esm --outfile=dist/index.js --external:@medusajs/* --external:@tanstack/react-query --external:react --external:react/*",
+    "build:cjs": "esbuild src/index.ts --bundle --jsx=automatic --format=cjs --outfile=dist/index.cjs --external:@medusajs/* --external:@tanstack/react-query --external:react --external:react/*",
+    "build:types": "tsc -p tsconfig.json",
+    "lint": "eslint src"
+  },
+  "peerDependencies": {
+    "@medusajs/icons": "2.23.0",
+    "@medusajs/js-sdk": "2.23.0",
+    "@medusajs/ui": "4.3.0",
+    "@tanstack/react-query": "5.107.1",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@medusajs/icons": "2.23.0",
+    "@medusajs/js-sdk": "2.23.0",
+    "@medusajs/ui": "4.3.0",
+    "@tanstack/react-query": "5.107.1",
+    "@types/node": "^20.12.11",
+    "@types/react": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}

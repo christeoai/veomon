@@ -24,6 +24,9 @@
     },
     "./*": "./.medusa/server/src/*.js"
   },
+  "dependencies": {
+    "medusa-admin-media": "workspace:*"
+  },
   "scripts": {
     "build": "medusa plugin:build",
     "dev": "medusa plugin:develop",
