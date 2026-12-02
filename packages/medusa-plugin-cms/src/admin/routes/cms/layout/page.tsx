@@ -35,6 +35,8 @@ const toDraft = (record: SiteLayoutRecord | null): SiteLayoutInput => {
   return {
     brand_name: record.brand_name,
     logo_url: record.logo_url ?? "",
+    vat_number: record.vat_number ?? "",
+    company_address: record.company_address ?? "",
     announcement: record.announcement ?? "",
     nav_links: record.nav_links ?? [],
     footer_columns: record.footer_columns ?? [],
@@ -199,6 +201,45 @@ const SiteLayoutPage = () => {
               onChange={(value) => update("logo_url", value)}
               uploadHint="Pick a transparent image for the header."
             />
+          </div>
+
+        </section>
+
+        <section className="flex flex-col gap-y-3">
+          <div className="flex flex-col gap-y-1">
+            <Text size="small" leading="compact" weight="plus">
+              Invoice details
+            </Text>
+            <Text size="small" className="text-ui-fg-muted">
+              Printed under the brand name on customer invoices. Leave a field
+              empty to omit it.
+            </Text>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 small:grid-cols-2">
+            <div className="flex flex-col gap-y-1">
+              <Label size="small">VAT number</Label>
+              <Input
+                size="small"
+                value={draft.vat_number}
+                placeholder="DK12345678"
+                onChange={(event) => update("vat_number", event.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-y-1">
+              <Label size="small">Company address</Label>
+              <Textarea
+                rows={3}
+                value={draft.company_address}
+                placeholder={"Street 1\n10115 Berlin\nGermany"}
+                onChange={(event) =>
+                  update("company_address", event.target.value)
+                }
+              />
+              <Text size="small" className="text-ui-fg-muted">
+                One line per row.
+              </Text>
+            </div>
           </div>
         </section>
 

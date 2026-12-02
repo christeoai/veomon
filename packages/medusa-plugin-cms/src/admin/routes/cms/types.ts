@@ -53,6 +53,8 @@ export interface SiteSocialLink {
 export interface SiteLayoutInput {
   brand_name: string
   logo_url: string
+  vat_number: string
+  company_address: string
   announcement: string
   nav_links: SiteLink[]
   footer_columns: SiteFooterColumn[]
@@ -64,6 +66,8 @@ export interface SiteLayoutRecord {
   id: string
   brand_name: string
   logo_url: string | null
+  vat_number: string | null
+  company_address: string | null
   announcement: string | null
   nav_links: SiteLink[]
   footer_columns: SiteFooterColumn[]
@@ -87,6 +91,8 @@ export type CmsPageSummary = {
 export const DEFAULT_SITE_LAYOUT: SiteLayoutInput = {
   brand_name: "Medusa Store",
   logo_url: "",
+  vat_number: "",
+  company_address: "",
   announcement: "",
   nav_links: [{ label: "Journal", type: "internal", value: "/blog" }],
   footer_columns: [

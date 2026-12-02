@@ -9,6 +9,8 @@ const SiteLayout = model.define("cms_site_layout", {
   id: model.id({ prefix: "cmslayout" }).primaryKey(),
   brand_name: model.text(),
   logo_url: model.text().nullable(),
+  vat_number: model.text().nullable(),
+  company_address: model.text().nullable(),
   announcement: model.text().nullable(),
   nav_links: model.json(),
   footer_columns: model.json(),

@@ -63,6 +63,8 @@ export interface SiteSocialLink {
 export interface UpdateSiteLayoutInput {
   brand_name: string
   logo_url: string | null
+  vat_number: string | null
+  company_address: string | null
   announcement: string | null
   nav_links: SiteLink[]
   footer_columns: SiteFooterColumn[]

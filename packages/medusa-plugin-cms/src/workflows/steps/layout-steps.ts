@@ -49,6 +49,8 @@ export const updateSiteLayoutStep = createStep(
       id: previous.id,
       brand_name: previous.brand_name,
       logo_url: previous.logo_url,
+      vat_number: previous.vat_number,
+      company_address: previous.company_address,
       announcement: previous.announcement,
       nav_links: previous.nav_links,
       footer_columns: previous.footer_columns,

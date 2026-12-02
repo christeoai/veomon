@@ -64,6 +64,8 @@ const siteLinkSchema = z
 export const siteLayoutSchema = z.object({
   brand_name: z.string().trim().min(1).max(80),
   logo_url: nullableString,
+  vat_number: z.string().trim().max(40).nullish(),
+  company_address: z.string().trim().max(500).nullish(),
   announcement: z.string().trim().max(200).nullish(),
   nav_links: z.array(siteLinkSchema).max(12).default([]),
   footer_columns: z

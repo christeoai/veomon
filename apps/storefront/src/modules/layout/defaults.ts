@@ -8,6 +8,8 @@ import type { SiteLayout } from "./types"
 export const DEFAULT_SITE_LAYOUT: SiteLayout = {
   brand_name: "Medusa Store",
   logo_url: null,
+  vat_number: null,
+  company_address: null,
   announcement: null,
   nav_links: [{ label: "Journal", type: "internal", value: "/blog" }],
   footer_columns: [

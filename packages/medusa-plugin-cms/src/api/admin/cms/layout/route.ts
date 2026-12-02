@@ -59,6 +59,8 @@ export async function POST(
   const input: UpdateSiteLayoutInput = {
     brand_name: body.brand_name,
     logo_url: body.logo_url || null,
+    vat_number: body.vat_number || null,
+    company_address: body.company_address || null,
     announcement: body.announcement || null,
     nav_links: body.nav_links,
     footer_columns: body.footer_columns,

@@ -35,6 +35,7 @@
     "@tanstack/react-query": "5.107.1",
     "medusa-plugin-blog": "workspace:*",
     "medusa-plugin-cms": "workspace:*",
+    "pdf-lib": "^1.17.1",
     "react-i18next": "18.0.1",
     "react-router-dom": "7.18.5",
     "zod": "4.6.7"
