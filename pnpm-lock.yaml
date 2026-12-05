@@ -37,6 +37,12 @@ importers:
 
   apps/backend:
     dependencies:
+      '@easypayment/medusa-payment-paypal':
+        specifier: ^1.3.17
+        version: 1.3.17(@medusajs/admin-sdk@2.23.0)(@medusajs/framework@2.23.0(@medusajs/cli@2.23.0(@types/node@20.19.43))(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(vite@8.3.8(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))(zod@4.6.7))(@medusajs/icons@2.23.0(react@19.3.1))(@medusajs/medusa@2.23.0)(@medusajs/ui@4.3.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))
+      '@makecrypto/medusa-plugin-makepay':
+        specifier: 1.0.1
+        version: 1.0.1(@medusajs/admin-sdk@2.23.0)(@medusajs/framework@2.23.0(@medusajs/cli@2.23.0(@types/node@20.19.43))(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(vite@8.3.8(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))(zod@4.6.7))(@medusajs/icons@2.23.0(react@19.3.1))(@medusajs/js-sdk@2.23.0)(@medusajs/medusa@2.23.0)(@medusajs/ui@4.3.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@tanstack/react-query@5.107.1(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-router-dom@7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@medusajs/admin-sdk':
         specifier: 2.23.0
         version: 2.23.0
@@ -143,6 +149,9 @@ importers:
       '@adyen/adyen-web':
         specifier: ^6.46.0
         version: 6.48.0
+      '@easypayment/medusa-paypal-ui':
+        specifier: ^1.3.17
+        version: 1.3.17(next@16.3.8(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.0.5(react@19.0.5))(react@19.0.5))(react-dom@19.0.5(react@19.0.5))(react@19.0.5)
       '@headlessui/react':
         specifier: ^2.2.0
         version: 2.2.10(react-dom@19.0.5(react@19.0.5))(react@19.0.5)
@@ -900,6 +909,34 @@ packages:
     resolution: {integrity: sha512-+MKAJEOfaBe5SmV6t34p80MMKhjvUz0vRrvVJbPT0WElzaOJ/1xs+D+KDv+tD/NE5ujfrChEcshd4fLn0wpiqg==}
     peerDependencies:
       react: '>=16.8.0'
+
+  '@easypayment/medusa-payment-paypal@1.3.17':
+    resolution: {integrity: sha512-sgOz9zoc2TRC0Qx4stNQU0vIfd/SFcQ5nbU82GW0zjJruST1X4LkOmPL6F3pUfj7KQ68fR1qR13fBohCi/TpyQ==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@medusajs/admin-sdk': ^2.12.0
+      '@medusajs/framework': ^2.12.0
+      '@medusajs/icons': ^2.12.0
+      '@medusajs/medusa': ^2.12.0
+      '@medusajs/ui': ^4.0.0
+    peerDependenciesMeta:
+      '@medusajs/admin-sdk':
+        optional: true
+      '@medusajs/icons':
+        optional: true
+      '@medusajs/ui':
+        optional: true
+
+  '@easypayment/medusa-paypal-ui@1.3.17':
+    resolution: {integrity: sha512-j3uIxARUX8waZuTW21XnazrXhjRDCNifpH4vvXsMJoZSiMvHKEsYXSUsyYcpQ683wKttcWrVex3yBsuRvCcdaw==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      next: '>=14'
+      react: ^18.0.0 || ^19.0.0
+      react-dom: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      next:
+        optional: true
 
   '@emnapi/core@1.10.0':
     resolution: {integrity: sha512-yq6OkJ4p82CAfPl0u9mQebQHKPJkY7WrIuk205cTYnYe+k2Z8YBh11FrbRG/H6ihirqcacOgl2BIO8oyMQLeXw==}
@@ -1850,6 +1887,25 @@ packages:
   '@js-sdsl/ordered-map@4.4.2':
     resolution: {integrity: sha512-iUKgm52T8HOE/makSxjqoWhe95ZJA1/G1sYsGev2JDKUSS14KAgg1LHb+Ba+IPow0xflbnSkOsZcO08C7w1gYw==}
 
+  '@makecrypto/makepay@0.4.0':
+    resolution: {integrity: sha512-+dV1zBM03swgUmqaVnW2bzmiZHzTqy18NwtU0Z09UuaP3+XGSpDMzjJr5oVawwwLZ1yx3kZFGIQkvddzUIFyhA==}
+    engines: {node: '>=18'}
+
+  '@makecrypto/medusa-plugin-makepay@1.0.1':
+    resolution: {integrity: sha512-TCfVORzwkuECW5LpL8hKp9G9hlTIupk+R3CU6jLYmCANNPQ9JcYBoD3d0SVk6emQROAsxRtWYJ7hGW5DGKFKeA==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@medusajs/admin-sdk': '>=2.17.2 <3.0.0'
+      '@medusajs/framework': '>=2.17.2 <3.0.0'
+      '@medusajs/icons': '>=2.17.2 <3.0.0'
+      '@medusajs/js-sdk': '>=2.17.2 <3.0.0'
+      '@medusajs/medusa': '>=2.17.2 <3.0.0'
+      '@medusajs/ui': '>=4.1.19 <5.0.0'
+      '@tanstack/react-query': '>=5.64.2 <6.0.0'
+      react: '>=18.2.0 <20.0.0'
+      react-dom: '>=18.2.0 <20.0.0'
+      react-router-dom: '>=6.30.4 <7.0.0'
+
   '@medusajs/admin-bundler@2.23.0':
     resolution: {integrity: sha512-wHEiNY7Bf2mbqthYLVTvfbIAVQmgVOcLX0JxNLgd0OXEIOyue1GWz7I7adX0y2yObF3YdFW6pgMUcmQYV9khXw==}
     engines: {node: '>=22.22.0'}
@@ -2726,6 +2782,18 @@ packages:
 
   '@paypal/paypal-js@11.2.0':
     resolution: {integrity: sha512-/qFVbiz/+9W8bW680g5M72cftZBvpSL7RKnPx5YLxgncjJKZovCL2FbW2Y2s5Jn/zZvrCJIL4TcVztPFOk6aJA==}
+
+  '@paypal/paypal-js@9.8.0':
+    resolution: {integrity: sha512-qZ+jq36Y10MA2E28lnCh4nCNX3uH9s4TKUw6UkjenRkGYJD94z4vkZ2uUKzIYqgCIRZTDlacdU4274API5WzjA==}
+
+  '@paypal/react-paypal-js@9.3.0':
+    resolution: {integrity: sha512-QSLGVFoymBy0wSjRKLCH8xu829vcLhh1wmmdJ8FYMEHNO05xlCOLWdeWCm6r5PPVRpE0zJfLqxbAxhrN3C2g6g==}
+    peerDependencies:
+      react: ^16.8.0 || ^17 || ^18 || ^19
+      react-dom: ^16.8.0 || ^17 || ^18 || ^19
+
+  '@paypal/sdk-constants@1.0.158':
+    resolution: {integrity: sha512-OrX2kN4gsBl6fG1GS1ewsNk7TTqYmdtUMVaJ+wAzPhsv9M7dfni95WuJdt4pMALOo5ioZeJ05a16BUSca5IC+Q==}
 
   '@pdf-lib/standard-fonts@1.0.0':
     resolution: {integrity: sha512-hU30BK9IUN/su0Mn9VdlVKsWBS6GyhVfqjwl1FjZN4TxP6cCw0jP2w7V3Hf5uX7M0AZJ16vey9yE0ny7Sa59ZA==}
@@ -6220,6 +6288,9 @@ packages:
 
   hermes-parser@0.25.1:
     resolution: {integrity: sha512-6pEjquH3rqaI6cYAXYPcz9MS4rY6R4ngRgrgfDshRptUZIc3lw0MCIJIGDj9++mfySOuPTHB4nrSW99BCvOPIA==}
+
+  hi-base32@0.5.1:
+    resolution: {integrity: sha512-EmBBpvdYh/4XxsnUybsPag6VikPYnN30td+vQk+GI3qpahVEG9+gTkG0aXVxTjBqQ5T6ijbWIu77O+C5WFWsnA==}
 
   hogan.js@3.0.2:
     resolution: {integrity: sha512-RqGs4wavGYJWE07t35JQccByczmNUXQT0E12ZYV1VKYu5UiAU9lsos/yBAcf840+zrUQQxgVduCR5/B8nNtibg==}
@@ -9987,6 +10058,23 @@ snapshots:
       react: 19.3.1
       tslib: 2.9.1
 
+  '@easypayment/medusa-payment-paypal@1.3.17(@medusajs/admin-sdk@2.23.0)(@medusajs/framework@2.23.0(@medusajs/cli@2.23.0(@types/node@20.19.43))(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(vite@8.3.8(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))(zod@4.6.7))(@medusajs/icons@2.23.0(react@19.3.1))(@medusajs/medusa@2.23.0)(@medusajs/ui@4.3.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))':
+    dependencies:
+      '@medusajs/framework': 2.23.0(@medusajs/cli@2.23.0(@types/node@20.19.43))(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(vite@8.3.8(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))(zod@4.6.7)
+      '@medusajs/medusa': 2.23.0(8307b78dd0fb0dd02704ed1d35642dea)
+    optionalDependencies:
+      '@medusajs/admin-sdk': 2.23.0
+      '@medusajs/icons': 2.23.0(react@19.3.1)
+      '@medusajs/ui': 4.3.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+
+  '@easypayment/medusa-paypal-ui@1.3.17(next@16.3.8(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.0.5(react@19.0.5))(react@19.0.5))(react-dom@19.0.5(react@19.0.5))(react@19.0.5)':
+    dependencies:
+      '@paypal/react-paypal-js': 9.3.0(react-dom@19.0.5(react@19.0.5))(react@19.0.5)
+      react: 19.0.5
+      react-dom: 19.0.5(react@19.0.5)
+    optionalDependencies:
+      next: 16.3.8(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.0.5(react@19.0.5))(react@19.0.5)
+
   '@emnapi/core@1.10.0':
     dependencies:
       '@emnapi/wasi-threads': 1.2.1
@@ -10957,6 +11045,22 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@js-sdsl/ordered-map@4.4.2': {}
+
+  '@makecrypto/makepay@0.4.0': {}
+
+  '@makecrypto/medusa-plugin-makepay@1.0.1(@medusajs/admin-sdk@2.23.0)(@medusajs/framework@2.23.0(@medusajs/cli@2.23.0(@types/node@20.19.43))(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(vite@8.3.8(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))(zod@4.6.7))(@medusajs/icons@2.23.0(react@19.3.1))(@medusajs/js-sdk@2.23.0)(@medusajs/medusa@2.23.0)(@medusajs/ui@4.3.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@tanstack/react-query@5.107.1(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-router-dom@7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@makecrypto/makepay': 0.4.0
+      '@medusajs/admin-sdk': 2.23.0
+      '@medusajs/framework': 2.23.0(@medusajs/cli@2.23.0(@types/node@20.19.43))(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(vite@8.3.8(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))(zod@4.6.7)
+      '@medusajs/icons': 2.23.0(react@19.3.1)
+      '@medusajs/js-sdk': 2.23.0
+      '@medusajs/medusa': 2.23.0(8307b78dd0fb0dd02704ed1d35642dea)
+      '@medusajs/ui': 4.3.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      '@tanstack/react-query': 5.107.1(@types/react@19.3.0)(react@19.3.1)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      react-router-dom: 7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   '@medusajs/admin-bundler@2.23.0(@sinclair/typebox@0.34.52)(@types/node@20.19.43)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ajv-formats@2.1.1(ajv@8.13.0))(ajv@8.13.0)(esbuild@0.28.2)(jiti@2.7.0)(picomatch@4.0.7)(terser@5.51.2)(typescript@6.0.3)(yaml@2.9.0)':
     dependencies:
@@ -12696,6 +12800,22 @@ snapshots:
   '@paypal/paypal-js@11.2.0':
     dependencies:
       promise-polyfill: 8.3.0
+
+  '@paypal/paypal-js@9.8.0':
+    dependencies:
+      promise-polyfill: 8.3.0
+
+  '@paypal/react-paypal-js@9.3.0(react-dom@19.0.5(react@19.0.5))(react@19.0.5)':
+    dependencies:
+      '@paypal/paypal-js': 9.8.0
+      '@paypal/sdk-constants': 1.0.158
+      react: 19.0.5
+      react-dom: 19.0.5(react@19.0.5)
+      server-only: 0.0.1
+
+  '@paypal/sdk-constants@1.0.158':
+    dependencies:
+      hi-base32: 0.5.1
 
   '@pdf-lib/standard-fonts@1.0.0':
     dependencies:
@@ -16772,6 +16892,8 @@ snapshots:
   hermes-parser@0.25.1:
     dependencies:
       hermes-estree: 0.25.1
+
+  hi-base32@0.5.1: {}
 
   hogan.js@3.0.2:
     dependencies:

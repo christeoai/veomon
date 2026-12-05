@@ -15,6 +15,9 @@ type PaymentContainerProps = {
   paymentProviderId: string
   selectedPaymentOptionId: string | null
   disabled?: boolean
+  // Overrides the title from the static paymentInfoMap, e.g. with a label
+  // configured in Medusa Admin.
+  title?: string
   children?: React.ReactNode
 }
 
@@ -22,6 +25,7 @@ const PaymentContainer: React.FC<PaymentContainerProps> = ({
   paymentProviderId,
   selectedPaymentOptionId,
   disabled = false,
+  title,
   children,
 }) => {
   const isDevelopment = process.env.NODE_ENV === "development"
@@ -44,7 +48,7 @@ const PaymentContainer: React.FC<PaymentContainerProps> = ({
         <div className="flex items-center gap-x-4">
           <Radio checked={selectedPaymentOptionId === paymentProviderId} />
           <Text className="text-base-regular">
-            {paymentInfo?.title || paymentProviderId}
+            {title || paymentInfo?.title || paymentProviderId}
           </Text>
           {isManual(paymentProviderId) && isDevelopment && (
             <PaymentTest className="hidden small:block" />

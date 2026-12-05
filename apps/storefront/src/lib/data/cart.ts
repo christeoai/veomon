@@ -430,6 +430,120 @@ export async function placeOrder(cartId?: string) {
 }
 
 /**
+ * Starts a hosted checkout for providers that create the order before sending
+ * the shopper to an external payment page (MakePay). Medusa creates the order
+ * in pending_authorization, so it must be completed here and the returned URL
+ * handed to the browser; nothing is marked paid until the provider's signed
+ * webhook arrives.
+ */
+export async function startHostedCheckout(cartId: string, providerId: string) {
+  const headers = {
+    ...(await getAuthHeaders()),
+  }
+  const fields = "+payment_collection.payment_sessions"
+
+  const findSession = (cart: HttpTypes.StoreCart) =>
+    cart.payment_collection?.payment_sessions?.find(
+      (session) => session.provider_id === providerId
+    )
+
+  const readNextAction = (session?: HttpTypes.StorePaymentSession) => {
+    const data = (session?.data ?? {}) as Record<string, unknown>
+    const nextAction = data.next_action as
+      | { type?: string; url?: string }
+      | undefined
+    const returnState = data.return_state
+
+    if (
+      nextAction?.type !== "redirect" ||
+      typeof nextAction.url !== "string" ||
+      typeof returnState !== "string" ||
+      !returnState
+    ) {
+      return null
+    }
+
+    return { url: nextAction.url, returnState }
+  }
+
+  let { cart } = await sdk.store.cart.retrieve(cartId, { fields }, headers)
+  let action = readNextAction(findSession(cart))
+
+  // A session already carrying a hosted-checkout URL owns an immutable link,
+  // so it is reused instead of creating a second one.
+  if (!action) {
+    await sdk.store.payment.initiatePaymentSession(
+      cart,
+      {
+        provider_id: providerId,
+        data: cart.email ? { customer_email: cart.email } : undefined,
+      },
+      {},
+      headers
+    )
+
+    cart = (await sdk.store.cart.retrieve(cartId, { fields }, headers)).cart
+    action = readNextAction(findSession(cart))
+  }
+
+  if (!action) {
+    throw new Error("The payment provider did not return a checkout URL")
+  }
+
+  const allowedOrigins = (
+    process.env.MAKEPAY_CHECKOUT_ORIGIN ||
+    process.env.NEXT_PUBLIC_MAKEPAY_CHECKOUT_ORIGIN ||
+    "https://makepay.io,https://www.makepay.io"
+  )
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+
+  const checkoutUrl = new URL(action.url)
+
+  if (
+    checkoutUrl.protocol !== "https:" ||
+    checkoutUrl.username ||
+    checkoutUrl.password ||
+    !allowedOrigins.includes(checkoutUrl.origin)
+  ) {
+    throw new Error("The payment provider returned an unexpected checkout URL")
+  }
+
+  const result = await sdk.store.cart
+    .complete(cartId, {}, headers)
+    .catch(medusaError)
+
+  if (result?.type !== "order") {
+    throw new Error(
+      result?.error?.message || "The order could not be created"
+    )
+  }
+
+  const countryCode =
+    result.order.shipping_address?.country_code?.toLowerCase()
+
+  if (!countryCode) {
+    throw new Error("The order is missing its storefront country")
+  }
+
+  const cartCacheTag = await getCacheTag("carts")
+  revalidateTag(cartCacheTag, { expire: 0 })
+
+  const orderCacheTag = await getCacheTag("orders")
+  revalidateTag(orderCacheTag, { expire: 0 })
+
+  removeCartId()
+
+  return {
+    checkoutUrl: checkoutUrl.href,
+    returnState: action.returnState,
+    orderId: result.order.id,
+    countryCode,
+  }
+}
+
+/**
  * Updates the countrycode param and revalidates the regions cache
  * @param regionId
  * @param countryCode

@@ -23,6 +23,8 @@
     "seed:blog": "medusa exec ./src/scripts/seed-blog.ts"
   },
   "dependencies": {
+    "@easypayment/medusa-payment-paypal": "^1.3.17",
+    "@makecrypto/medusa-plugin-makepay": "1.0.1",
     "@medusajs/admin-sdk": "2.23.0",
     "@medusajs/admin-shared": "2.23.0",
     "@medusajs/caching": "2.23.0",

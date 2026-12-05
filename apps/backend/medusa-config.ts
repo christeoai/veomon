@@ -30,6 +30,20 @@ if (!hasConfiguredMailerTemplatesDir) {
   }
 }
 
+// MakePay (crypto checkout) runs in OAuth mode: the merchant connects from
+// Admin > Settings > MakePay and the tokens are stored encrypted in the
+// database. The plugin and the payment provider must receive the same options.
+// OAuth requires a distributed locking provider so token rotation and payment
+// processing stay serialized across workers, hence `makepay-postgres`.
+const makepayOptions = {
+  authMode: 'oauth' as const,
+  backendUrl: process.env.MAKEPAY_BACKEND_URL,
+  storefrontReturnUrl: process.env.MAKEPAY_STOREFRONT_RETURN_URL,
+  encryptionKey: process.env.MAKEPAY_ENCRYPTION_KEY,
+  lockingProvider: 'makepay-postgres',
+  adminPath: process.env.MEDUSA_ADMIN_PATH || '/app',
+}
+
 module.exports = defineConfig({
   projectConfig: {
     databaseUrl: process.env.DATABASE_URL,
@@ -60,6 +74,57 @@ module.exports = defineConfig({
     {
       resolve: '@sam-ael/medusa-plugin-mailer',
       options: {},
+    },
+    // PayPal (PayPal Buttons + hosted card fields). Credentials and settings
+    // are configured in Admin > Settings > PayPal and stored in the database,
+    // so no PayPal keys belong in .env; PAYPAL_ENCRYPTION_KEY encrypts them.
+    {
+      resolve: '@easypayment/medusa-payment-paypal',
+      options: {},
+    },
+    // MakePay (hosted crypto checkout). Its modules, API routes, migrations and
+    // Admin pages ship in the same package; the provider is registered below.
+    {
+      resolve: '@makecrypto/medusa-plugin-makepay',
+      options: makepayOptions,
+    },
+  ],
+  modules: [
+    {
+      resolve: '@medusajs/medusa/locking',
+      options: {
+        providers: [
+          {
+            resolve: '@medusajs/medusa/locking-postgres',
+            id: 'makepay-postgres',
+            is_default: true,
+          },
+        ],
+      },
+    },
+    {
+      resolve: '@medusajs/medusa/payment',
+      options: {
+        providers: [
+          {
+            resolve: '@easypayment/medusa-payment-paypal/providers/paypal',
+            id: 'paypal',
+            options: {},
+            dependencies: ['paypal_onboarding'],
+          },
+          {
+            resolve: '@easypayment/medusa-payment-paypal/providers/paypal_card',
+            id: 'paypal_card',
+            options: {},
+            dependencies: ['paypal_onboarding'],
+          },
+          {
+            resolve: '@makecrypto/medusa-plugin-makepay/providers/makepay',
+            id: 'makepay',
+            options: makepayOptions,
+          },
+        ],
+      },
     },
   ],
 })

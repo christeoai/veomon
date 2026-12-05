@@ -25,6 +25,14 @@ export const paymentInfoMap: Record<
     title: "PayPal",
     icon: <PayPal />,
   },
+  pp_paypal_card_paypal_card: {
+    title: "Credit or Debit Card",
+    icon: <CreditCard />,
+  },
+  pp_makepay_makepay: {
+    title: "Crypto (MakePay)",
+    icon: <CreditCard />,
+  },
   pp_system_default: {
     title: "Manual Payment",
     icon: <CreditCard />,
@@ -101,6 +109,12 @@ export const isPaypal = (providerId?: string) => {
 }
 export const isManual = (providerId?: string) => {
   return providerId?.startsWith("pp_system_default")
+}
+
+// MakePay redirects to a hosted crypto checkout, so its session must be
+// completed and the browser navigated away instead of leaving the order open.
+export const isMakepay = (providerId?: string) => {
+  return providerId === "pp_makepay_makepay"
 }
 
 // Add currencies that don't need to be divided by 100
