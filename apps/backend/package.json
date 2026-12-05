@@ -13,7 +13,7 @@
     "medusa"
   ],
   "scripts": {
-    "build": "medusa build",
+    "build": "medusa build && node ./scripts/copy-email-templates.mjs",
     "start": "medusa start",
     "dev": "medusa develop",
     "lint": "medusa lint",
@@ -32,9 +32,11 @@
     "@medusajs/framework": "2.23.0",
     "@medusajs/medusa": "2.23.0",
     "@medusajs/ui": "4.3.0",
+    "@sam-ael/medusa-plugin-mailer": "^0.2.0",
     "@tanstack/react-query": "5.107.1",
     "medusa-plugin-blog": "workspace:*",
     "medusa-plugin-cms": "workspace:*",
+    "nodemailer": "^10.6.3",
     "pdf-lib": "^1.17.1",
     "react-i18next": "18.0.1",
     "react-router-dom": "7.18.5",

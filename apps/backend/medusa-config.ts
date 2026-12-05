@@ -1,6 +1,34 @@
+import fs from 'fs'
+import path from 'path'
 import { loadEnv, defineConfig } from '@medusajs/framework/utils'
 
 loadEnv(process.env.NODE_ENV || 'development', process.cwd())
+
+// The mailer resolves MAILER_TEMPLATES_DIR against the process cwd and falls
+// back to its bundled templates, which miss several event mappings. `medusa
+// build` does not copy .html files, so the build script puts a copy under
+// .medusa/server/email_templates for deployments that publish only that
+// folder. Keep a configured folder when it exists, otherwise use the copy.
+const mailerTemplateDirs = [
+  'src/email_templates',
+  '.medusa/server/email_templates',
+  'email_templates',
+]
+
+const configuredMailerTemplatesDir = process.env.MAILER_TEMPLATES_DIR
+const hasConfiguredMailerTemplatesDir =
+  !!configuredMailerTemplatesDir &&
+  fs.existsSync(path.resolve(process.cwd(), configuredMailerTemplatesDir))
+
+if (!hasConfiguredMailerTemplatesDir) {
+  const mailerTemplatesDir = mailerTemplateDirs.find((dir) =>
+    fs.existsSync(path.resolve(process.cwd(), dir))
+  )
+
+  if (mailerTemplatesDir) {
+    process.env.MAILER_TEMPLATES_DIR = mailerTemplatesDir
+  }
+}
 
 module.exports = defineConfig({
   projectConfig: {
@@ -27,6 +55,10 @@ module.exports = defineConfig({
     },
     {
       resolve: 'medusa-plugin-cms',
+      options: {},
+    },
+    {
+      resolve: '@sam-ael/medusa-plugin-mailer',
       options: {},
     },
   ],
