@@ -30,6 +30,14 @@ if (!hasConfiguredMailerTemplatesDir) {
   }
 }
 
+// Digital Downloads keeps protected assets on disk, outside the static web
+// root (`static/`) and outside build output (`.medusa/`), so the folder
+// survives `medusa build`. Override with DIGITAL_DOWNLOADS_LOCAL_ROOT.
+const digitalDownloadsLocalRoot = path.resolve(
+  process.cwd(),
+  process.env.DIGITAL_DOWNLOADS_LOCAL_ROOT || 'uploads/digital-downloads'
+)
+
 // MakePay (crypto checkout) runs in OAuth mode: the merchant connects from
 // Admin > Settings > MakePay and the tokens are stored encrypted in the
 // database. The plugin and the payment provider must receive the same options.
@@ -43,6 +51,11 @@ const makepayOptions = {
   lockingProvider: 'makepay-postgres',
   adminPath: process.env.MEDUSA_ADMIN_PATH || '/app',
 }
+
+// Jest cannot require the ESM-only MakePay plugin, and the HTTP integration
+// tests boot this config. Leave the plugin and its payment provider out under
+// Jest; every other plugin and module still loads as in development.
+const isIntegrationTest = process.env.NODE_ENV === 'test'
 
 module.exports = defineConfig({
   projectConfig: {
@@ -84,9 +97,32 @@ module.exports = defineConfig({
     },
     // MakePay (hosted crypto checkout). Its modules, API routes, migrations and
     // Admin pages ship in the same package; the provider is registered below.
+    ...(isIntegrationTest
+      ? []
+      : [
+          {
+            resolve: '@makecrypto/medusa-plugin-makepay',
+            options: makepayOptions,
+          },
+        ]),
+    // Digital Downloads: digital releases, protected files, purchase
+    // entitlements and software licenses. The plugin registers its own module
+    // and Admin pages, so do not add it under `modules` as well. Local secrets
+    // live in .env (DIGITAL_DOWNLOADS_*); keep the encryption key stable or
+    // stored license keys can no longer be revealed.
     {
-      resolve: '@makecrypto/medusa-plugin-makepay',
-      options: makepayOptions,
+      resolve: '@makecrypto/medusa-plugin-digital-downloads',
+      options: {
+        encryptionKey: process.env.DIGITAL_DOWNLOADS_ENCRYPTION_KEY,
+        tokenSecret: process.env.DIGITAL_DOWNLOADS_TOKEN_SECRET,
+        storage: {
+          defaultProvider: 'local' as const,
+          local: {
+            rootPath: digitalDownloadsLocalRoot,
+            signingSecret: process.env.DIGITAL_DOWNLOADS_LOCAL_SIGNING_SECRET,
+          },
+        },
+      },
     },
   ],
   modules: [
@@ -118,11 +154,15 @@ module.exports = defineConfig({
             options: {},
             dependencies: ['paypal_onboarding'],
           },
-          {
-            resolve: '@makecrypto/medusa-plugin-makepay/providers/makepay',
-            id: 'makepay',
-            options: makepayOptions,
-          },
+          ...(isIntegrationTest
+            ? []
+            : [
+                {
+                  resolve: '@makecrypto/medusa-plugin-makepay/providers/makepay',
+                  id: 'makepay',
+                  options: makepayOptions,
+                },
+              ]),
         ],
       },
     },
