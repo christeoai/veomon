@@ -1,24 +1,16 @@
 import { Metadata } from "next"
 
-import { STORE_NAME } from "@lib/util/site"
-import { PlaceholderNotice, PolicyPage } from "@modules/policies/templates"
+import ContentPage from "@modules/pages/components/content-page"
+import { contactPage } from "@modules/pages/content"
 
 export const dynamic = "force-static"
 export const revalidate = 60
 
 export const metadata: Metadata = {
-  title: "Contact",
-  description: `How to contact ${STORE_NAME}.`,
+  title: contactPage.title,
+  description: contactPage.description,
 }
 
 export default function ContactPage() {
-  return (
-    <PolicyPage title="Contact">
-      <PlaceholderNotice />
-      <p>
-        Questions about an order, shipping or returns? Contact {STORE_NAME}{" "}
-        customer service and include your order number.
-      </p>
-    </PolicyPage>
-  )
+  return <ContentPage copy={contactPage} />
 }

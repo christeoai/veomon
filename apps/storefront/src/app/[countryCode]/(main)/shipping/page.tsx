@@ -1,18 +1,19 @@
 import { Metadata } from "next"
 
 import { getStorePolicies } from "@lib/data/store-policies"
-import {
-  PoliciesUnavailable,
-  PolicyPage,
-  ShippingSummary,
-} from "@modules/policies/templates"
+import ContentPage, {
+  ContentParagraph,
+  ContentSectionBlock,
+} from "@modules/pages/components/content-page"
+import { shippingPage } from "@modules/pages/content"
+import { ShippingSummary } from "@modules/policies/templates"
 
 export const dynamic = "force-static"
 export const revalidate = 60
 
 export const metadata: Metadata = {
-  title: "Shipping information",
-  description: "Shipping rates and delivery times.",
+  title: shippingPage.title,
+  description: shippingPage.description,
 }
 
 export default async function ShippingPage(props: {
@@ -22,21 +23,22 @@ export default async function ShippingPage(props: {
   const { current, currencyCode } = await getStorePolicies(countryCode)
 
   return (
-    <PolicyPage title="Shipping information">
-      {current ? (
-        <>
-          <p>
-            Orders to {countryCode.toUpperCase()} ship with the following rates
-            and delivery times.
-          </p>
-          <ShippingSummary policies={current} currencyCode={currencyCode} />
-          <p className="text-ui-fg-subtle">
-            Available shipping methods and final costs are shown at checkout.
-          </p>
-        </>
-      ) : (
-        <PoliciesUnavailable />
-      )}
-    </PolicyPage>
+    <ContentPage copy={shippingPage}>
+      <ContentSectionBlock heading="Rates for your region">
+        {current ? (
+          <>
+            <ShippingSummary policies={current} currencyCode={currencyCode} />
+            <ContentParagraph>
+              Available shipping methods and final costs are shown at checkout.
+            </ContentParagraph>
+          </>
+        ) : (
+          <ContentParagraph>
+            Shipping rates for this region are shown at checkout. Contact us if
+            you would like a quote before ordering.
+          </ContentParagraph>
+        )}
+      </ContentSectionBlock>
+    </ContentPage>
   )
 }
