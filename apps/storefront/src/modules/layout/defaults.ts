@@ -6,7 +6,7 @@ import type { SiteLayout } from "./types"
  * packages/medusa-plugin-cms/src/admin/routes/cms/types.ts.
  */
 export const DEFAULT_SITE_LAYOUT: SiteLayout = {
-  brand_name: "Medusa Store",
+  brand_name: "Demo Store",
   logo_url: null,
   vat_number: null,
   company_address: null,
