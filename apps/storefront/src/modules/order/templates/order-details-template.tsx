@@ -6,16 +6,20 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import Help from "@modules/order/components/help"
 import Items from "@modules/order/components/items"
 import OrderDetails from "@modules/order/components/order-details"
+import OrderDigitalDownloads from "@modules/order/components/order-digital-downloads"
 import OrderSummary from "@modules/order/components/order-summary"
 import ShippingDetails from "@modules/order/components/shipping-details"
 import React from "react"
 
 type OrderDetailsTemplateProps = {
   order: HttpTypes.StoreOrder
+  /** Customer ID used as the non-secret identity key for digital downloads. */
+  customerId?: string | null
 }
 
 const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
   order,
+  customerId,
 }) => {
   return (
     <div className="flex flex-col justify-center gap-y-4">
@@ -35,6 +39,12 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
       >
         <OrderDetails order={order} showStatus />
         <Items order={order} />
+        {customerId ? (
+          <OrderDigitalDownloads
+            order={{ id: order.id, display_id: order.display_id }}
+            identityKey={customerId}
+          />
+        ) : null}
         <ShippingDetails order={order} />
         <OrderSummary order={order} />
         <Help />

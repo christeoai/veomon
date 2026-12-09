@@ -1,4 +1,5 @@
 import { getBaseURL } from "@lib/util/env"
+import { GUEST_ACCESS_EARLY_SCRIPT } from "@lib/util/guest-access-token"
 import { Metadata } from "next"
 import "styles/globals.css"
 
@@ -10,6 +11,12 @@ export default function RootLayout(props: { children: React.ReactNode }) {
   return (
     <html lang="en" data-mode="light">
       <head>
+        {/* First thing in the document: a guest download link carries its
+         * capability in the fragment, and this strips it before any other
+         * script can read location.hash. It no-ops on every other page. */}
+        <script
+          dangerouslySetInnerHTML={{ __html: GUEST_ACCESS_EARLY_SCRIPT }}
+        />
         <link rel="ucp" href="/.well-known/ucp" />
       </head>
       <body>
