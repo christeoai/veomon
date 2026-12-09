@@ -62,6 +62,9 @@ const Payment = ({
   const [cardEnabled, setCardEnabled] = useState(false)
   const [cardTitle, setCardTitle] = useState("Credit or Debit Card")
   const [paypalLoading, setPaypalLoading] = useState(false)
+  // Bumping the key remounts the PayPal adapter, which is the only way back
+  // after its SDK failed to initialise or a payment attempt errored out.
+  const [paypalRetryKey, setPaypalRetryKey] = useState(0)
 
   // Only the session for the selected provider describes this checkout; a
   // leftover pending session for another provider must not be shown as the
@@ -318,6 +321,7 @@ const Payment = ({
               {isPayPalProvider(selectedPaymentMethod) && !paypalLoading && (
                 <div className="mt-4">
                   <MedusaNextPayPalAdapter
+                    key={paypalRetryKey}
                     cartId={cart.id}
                     selectedProviderId={selectedPaymentMethod}
                     baseUrl={process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL!}
@@ -328,7 +332,7 @@ const Payment = ({
                     onSuccess={async () => {
                       await placeOrder(cart.id)
                     }}
-                    onError={(message) => console.warn("[paypal]", message)}
+                    onError={(message) => setError(message)}
                   />
                 </div>
               )}
@@ -353,6 +357,20 @@ const Payment = ({
             error={error}
             data-testid="payment-method-error-message"
           />
+
+          {error && isPayPalProvider(selectedPaymentMethod) && (
+            <Button
+              variant="secondary"
+              className="mt-4"
+              onClick={() => {
+                setError(null)
+                setPaypalRetryKey((key) => key + 1)
+              }}
+              data-testid="retry-paypal-button"
+            >
+              Retry PayPal
+            </Button>
+          )}
 
           <Button
             size="large"
