@@ -197,6 +197,13 @@ MAKEPAY_STOREFRONT_RETURN_URL=https://shop.example.com/dk/checkout/makepay/retur
 MAKEPAY_ENCRYPTION_KEY=<base64(32字节)>
 MEDUSA_ADMIN_PATH=/app
 
+# ---------- 清理任务（定时删除未完成的购物车） ----------
+# 购物车超过这么多天没有变化就删除，默认 30。
+# 门店购物车页的“保留 N 天”提示也从这里取天数（见第 7.5 节），改完重启即可。
+STALE_CART_DAYS=30
+# 单次运行最多删多少个，剩下的等下一次调度，默认 2000。
+STALE_CART_MAX_PER_RUN=2000
+
 # ---------- 其它 ----------
 DB_NAME=veomon
 ```
@@ -326,6 +333,76 @@ curl -I http://127.0.0.1:9000/app        # 期望 200，返回 Admin 的 index.h
 - **不要**用 PM2 的 cluster 模式（`instances > 1` + `exec_mode: cluster`）。Medusa 的订阅者、定时任务在共享模式下会被多份实例重复执行。多核请用 Medusa 自带的集群参数，例如：
   `args: "start --port 9000 --host 127.0.0.1 --cluster 2 --servers 1 --workers 1"`（PM2 仍保持 `instances: 1, exec_mode: "fork"`，由 Medusa 自己 fork）。
 - 首次上线用单实例最简单，后续再扩。
+
+### 7.4 定时任务：清理未完成的购物车
+
+`src/jobs/cleanup-stale-carts.ts` 每天删一次超过 30 天没有变化、且从未下单完成的购物车。它在 **worker** 进程（`veomon-worker`）里跑，API 进程只把请求写进数据库，不会碰这个任务：
+
+| 项目 | 值 | 说明 |
+| --- | --- | --- |
+| 执行时间 | 每天 03:00（服务器时区） | cron 表达式 `0 3 * * *`，写死在文件里；服务器时区见第 1 节 |
+| 过期判定 | `updated_at` 早于 `STALE_CART_DAYS`（默认 30）天 | 用 `updated_at` 而不是 `created_at`，正在使用的购物车不会被删 |
+| 单次上限 | `STALE_CART_MAX_PER_RUN`（默认 2000） | 超出部分留给下一次调度；每批 200 个 |
+| 删除方式 | 硬删除 | 购物车行及其明细、税行、配送方式、地址、payment collection、payment session，以及关联表行 |
+
+会被**跳过**的购物车（保留给人处理，每晚会再扫一次）：
+
+- payment collection 状态为 `authorized` 或 `partially_authorized`；
+- collection 下的 payment session 已经有 payment 记录（说明可能收过钱）。
+
+被跳过时日志会打印 `kept N carts that still hold a payment` 和具体 id。处理完这些款项后再手动删除，或等状态变成未付款后自动清掉。
+
+- `completed_at` 不为空的购物车（已转成订单的）永远不动，订单侧数据不受影响。
+- 一批全是跳过项不会中断任务：已跳过的 id 会从下一次查询中排除，任务会继续向后找更旧的购物车。
+
+验证：
+
+```bash
+# 看这一轮的日志（cron 触发后）
+pm2 logs veomon-worker --lines 200 --nostream | grep cleanup-stale-carts
+```
+
+期望看到 `removing unfinished carts untouched since ...`，随后是 `deleted N carts`，最后 `done, deleted N carts, kept M carts with a payment`。手动跑一次也可以（这样会强制 `MEDUSA_WORKER_MODE=server`，但任务逻辑一样）：
+
+```bash
+cd /www/wwwroot/veomon/apps/backend && NODE_ENV=production pnpm exec medusa exec ./src/jobs/cleanup-stale-carts.ts
+```
+
+> 首次上线前如果库里已积了大量旧购物车，先备份数据库，再考虑把 `STALE_CART_MAX_PER_RUN` 临时调小（例如 200）观察一轮，确认无误后恢复默认。
+
+关于进程模型：
+
+- **不要**用 PM2 的 cluster 模式（`instances > 1` + `exec_mode: cluster`）：每个实例都会跑一遍订阅者和定时任务，邮件会重复发，清理任务会被同时执行。
+- 已经单独跑了一个 `veomon-worker`，所以 **不要**再给 API 进程加 Medusa 自带的 `--workers` / `--cluster` 参数，否则会多出重复的 worker。要扩展并发时，只增加 API 侧实例，worker 始终保持一个。
+- 首次上线用单实例最简单，后续再扩。
+
+### 7.5 门店购物车页的保留天数：`GET /store/cart-retention`
+
+购物车页顶部的提示条写着“商品保留 N 天，请在 N 天内付款”。这个 N 不写在前端，由后端接口返回，和 7.4 的清理任务读同一个 `STALE_CART_DAYS`，所以页面上的天数和实际清理天数不会不一致。
+
+| 项目 | 值 |
+| --- | --- |
+| 路径 | `GET /store/cart-retention` |
+| 请求头 | 需要 `x-publishable-api-key`，和其它 store 接口一样 |
+| 返回 | `{"days": 30}`，JSON；天数取自 `STALE_CART_DAYS`，未配置时默认 30 |
+| 代码 | `src/api/store/cart-retention/route.ts`；天数读取在 `src/lib/cart-retention.ts` |
+
+前端的行为：
+
+- 每次打开购物车页都调一次这个接口（`cache: "no-store"`），不缓存，所以改天数后不用重新构建门店。
+- 接口取不到（网络失败、返回非 2xx 或后端版本较旧没有这个接口），或返回的天数不是正数时，页面**不显示提示条**，也不会回退到写死的天数。购物车其它部分照常工作。
+- 提示条只在购物车有商品时显示，位置是左栏最上方、商品列表之前。
+
+验证：
+
+```bash
+# 用门店的 publishable key 调一次，默认应返回 {"days":30}
+curl -s -H "x-publishable-api-key: pk_..." https://api.example.com/store/cart-retention
+```
+
+不带 key 返回 400，属于正常。返回 404 说明后端没有这个接口（还没部署，或 PM2 没重启到新版本）。
+
+改天数的步骤：改 `.env` 里的 `STALE_CART_DAYS` → `pm2 restart veomon-backend --update-env` → 刷新购物车页确认提示条显示新天数。
 
 ---
 
