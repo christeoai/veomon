@@ -8,7 +8,6 @@ import { Text, clx } from "@modules/common/components/ui";
 
 import Image from "next/image";
 import LocalizedClientLink from "@modules/common/components/localized-client-link";
-import MedusaCTA from "@modules/layout/components/medusa-cta";
 
 type FooterCategories = Awaited<ReturnType<typeof listFooterCategories>>;
 type FooterCollections = Awaited<ReturnType<typeof listFooterCollections>>;
@@ -158,8 +157,8 @@ export default async function Footer({ layout }: { layout: SiteLayout }) {
   return (
     <footer className="border-t border-ui-border-base w-full">
       <div className="content-container flex flex-col w-full">
-        <div className="flex flex-col gap-y-6 xsmall:flex-row items-start justify-between py-40">
-          <div>
+        <div className="grid gap-y-12 border-b border-ui-border-base py-12 md:py-16 lg:grid-cols-[minmax(12rem,0.8fr)_2fr] lg:gap-x-16">
+          <div className="flex flex-col items-start gap-y-6">
             <LocalizedClientLink
               href="/"
               className="txt-compact-xlarge-plus text-ui-fg-subtle hover:text-ui-fg-base uppercase"
@@ -176,8 +175,26 @@ export default async function Footer({ layout }: { layout: SiteLayout }) {
                 layout.brand_name
               )}
             </LocalizedClientLink>
+            {layout.social_links.length > 0 && (
+              <nav
+                className="flex flex-wrap gap-x-5 gap-y-3 text-ui-fg-subtle txt-small"
+                aria-label="Social media"
+              >
+                {layout.social_links.map((social) => (
+                  <a
+                    key={`${social.label}-${social.href}`}
+                    href={social.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-ui-fg-base"
+                  >
+                    {social.label}
+                  </a>
+                ))}
+              </nav>
+            )}
           </div>
-          <div className="text-small-regular gap-10 md:gap-x-16 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-10 text-small-regular sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-10">
             {layout.footer_columns.map((column) => (
               <FooterColumn
                 key={column.title}
@@ -189,25 +206,8 @@ export default async function Footer({ layout }: { layout: SiteLayout }) {
           </div>
         </div>
 
-        {layout.social_links.length > 0 && (
-          <div className="flex flex-wrap gap-x-6 gap-y-2 pb-8 text-ui-fg-subtle txt-small">
-            {layout.social_links.map((social) => (
-              <a
-                key={`${social.label}-${social.href}`}
-                href={social.href}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-ui-fg-base"
-              >
-                {social.label}
-              </a>
-            ))}
-          </div>
-        )}
-
-        <div className="flex w-full mb-16 justify-between text-ui-fg-muted">
+        <div className="flex w-full flex-col gap-y-4 py-6 text-ui-fg-muted sm:flex-row sm:items-center sm:justify-between">
           <Text className="txt-compact-small">{copyright}</Text>
-          <MedusaCTA />
         </div>
       </div>
     </footer>
