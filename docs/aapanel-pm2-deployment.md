@@ -185,6 +185,16 @@ MAILER_FROM_ADDRESS_1=noreply@example.com
 MAILER_TEMPLATES_DIR=src/email_templates
 MAILER_LOGO_URL=https://shop.example.com/logo.png
 
+# ---------- 退货 / 换货申请 ----------
+# 顾客在“我的账户 > Returns”提交申请，后台“Returns”页面审核。
+# 只有已发货完成（delivered / partially_delivered）的订单可以申请。
+# 从下单日起多少天内可申请，默认 30。
+RETURN_WINDOW_DAYS=30
+# 新申请会发邮件通知商家；多个地址用逗号分隔。不填则发给
+# MAILER_FROM_ADDRESS_1。邮件里的后台链接用 MEDUSA_BACKEND_URL（+ 下面的
+# MEDUSA_ADMIN_PATH）拼接；未配置时邮件仍会发送，只是没有链接。
+RETURN_REQUEST_NOTIFICATION_EMAIL=owner@example.com
+
 # ---------- PayPal ----------
 # 凭证在 Admin > Settings > PayPal 里填写并存库，不写在 .env
 PAYPAL_ENCRYPTION_KEY=<随机长字符串，丢失需重新连接 PayPal>

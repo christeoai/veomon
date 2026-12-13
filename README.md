@@ -180,6 +180,17 @@ The storefront is configured via environment variables in `apps/storefront/.env.
 | `NEXT_PUBLIC_ADYEN_CLIENT_KEY` | Adyen client key (optional), when the Adyen payment provider is registered in the backend | — |
 | `NEXT_PUBLIC_ADYEN_ENVIRONMENT` | Adyen environment, `test` or `live` (optional) | `test` |
 
+### Return and exchange requests
+
+Customers ask for a return or exchange at `/[countryCode]/account/returns`. Only delivered orders inside the return window are eligible. The merchant reviews the requests in Admin > Returns.
+
+Each new request emits `return-request.created`. A subscriber emails the merchant:
+
+- `RETURN_REQUEST_NOTIFICATION_EMAIL`: one or more merchant addresses, separated by commas. Falls back to `MAILER_FROM_ADDRESS_1`.
+- `MEDUSA_BACKEND_URL` plus `MEDUSA_ADMIN_PATH` (default `/app`) build the "Review the request" link. Without `MEDUSA_BACKEND_URL` the email has no link.
+- `MAILER_SMTP_*`: the SMTP settings used for order emails. Without them the request is still saved and listed, but no email is sent.
+- `RETURN_WINDOW_DAYS`: days after the order date in which a request is allowed. Defaults to 30.
+
 ## Resources
 
 - [Medusa Documentation](https://docs.medusajs.com)
