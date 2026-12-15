@@ -1,5 +1,6 @@
 import { getBaseURL } from "@lib/util/env"
 import { GUEST_ACCESS_EARLY_SCRIPT } from "@lib/util/guest-access-token"
+import CookieConsentBanner from "@modules/layout/components/cookie-consent"
 import { Metadata } from "next"
 import "styles/globals.css"
 
@@ -21,6 +22,7 @@ export default function RootLayout(props: { children: React.ReactNode }) {
       </head>
       <body>
         <main className="relative">{props.children}</main>
+        <CookieConsentBanner />
       </body>
     </html>
   )

@@ -8,6 +8,7 @@ import { Text, clx } from "@modules/common/components/ui";
 
 import Image from "next/image";
 import LocalizedClientLink from "@modules/common/components/localized-client-link";
+import CookieSettingsButton from "@modules/layout/components/cookie-consent/cookie-settings-button";
 
 type FooterCategories = Awaited<ReturnType<typeof listFooterCategories>>;
 type FooterCollections = Awaited<ReturnType<typeof listFooterCollections>>;
@@ -208,6 +209,9 @@ export default async function Footer({ layout }: { layout: SiteLayout }) {
 
         <div className="flex w-full flex-col gap-y-4 py-6 text-ui-fg-muted sm:flex-row sm:items-center sm:justify-between">
           <Text className="txt-compact-small">{copyright}</Text>
+          <div className="flex items-center">
+            <CookieSettingsButton />
+          </div>
         </div>
       </div>
     </footer>
