@@ -9,6 +9,10 @@ import {
 } from '@medusajs/framework/http'
 
 import { SubmitReturnTrackingSchema } from './store/return-requests/validators'
+import {
+  createPasswordResetLimiter,
+  normalizePasswordResetEmail,
+} from '../lib/password-reset-rate-limit'
 
 type DigitalDownloadsModule = {
   retrieveDigitalProductConfig: (id: string) => Promise<unknown>
@@ -81,10 +85,56 @@ async function guardDigitalProductDelete(
   return next()
 }
 
+// One limiter per process, shared by every reset request.
+const passwordResetLimiter = createPasswordResetLimiter()
+
+// Express only reports the socket address unless a trusted proxy is configured
+// in front of Medusa. Client-supplied forwarding headers are deliberately not
+// used, because they would let a caller mint a new bucket per request.
+function requestAddress(req: MedusaRequest): string {
+  const ip = (req as { ip?: unknown }).ip
+  return typeof ip === 'string' && ip ? ip : 'unknown'
+}
+
+// The route always answers 201, so a throttled request gets exactly that status
+// and never reaches the handler: no reset token is created and no email is
+// queued. The caller cannot tell throttling apart from a normal request.
+function limitPasswordResetRequests(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  const body = ((req as MedusaRequest & { validatedBody?: unknown })
+    .validatedBody ?? req.body ?? {}) as { identifier?: unknown }
+  const email = normalizePasswordResetEmail(body.identifier)
+  const now = Date.now()
+  const emailAllowed = email
+    ? passwordResetLimiter.take('email', email, now)
+    : true
+  const addressAllowed = passwordResetLimiter.take(
+    'address',
+    requestAddress(req),
+    now
+  )
+
+  if (emailAllowed && addressAllowed) {
+    return next()
+  }
+
+  res.sendStatus(201)
+}
+
 // The product index declares filterable `status` and `sales_channel_ids`, so
 // the route narrows it to published products in the key's sales channels.
 export default defineMiddlewares({
   routes: [
+    {
+      // The only guard against mailing reset links to an address the caller
+      // does not own: the core route always answers 201.
+      method: ['POST'],
+      matcher: '/auth/customer/emailpass/reset-password',
+      middlewares: [limitPasswordResetRequests],
+    },
     {
       method: ['POST'],
       matcher: '/store/search',

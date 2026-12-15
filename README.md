@@ -180,6 +180,16 @@ The storefront is configured via environment variables in `apps/storefront/.env.
 | `NEXT_PUBLIC_ADYEN_CLIENT_KEY` | Adyen client key (optional), when the Adyen payment provider is registered in the backend | — |
 | `NEXT_PUBLIC_ADYEN_ENVIRONMENT` | Adyen environment, `test` or `live` (optional) | `test` |
 
+### Password reset
+
+The storefront has a "Forgot your password?" flow at `/[countryCode]/reset-password`. It needs three things in the backend `.env`:
+
+- `STOREFRONT_URL`: the public storefront origin. The reset link is built as `<STOREFRONT_URL>/reset-password?token=...`.
+- `MAILER_SMTP_*`: the same SMTP settings used for order emails. Without them no reset email is sent.
+- `PASSWORD_RESET_RATE_LIMIT_SECRET` (optional): fixes the HMAC key used by the in-memory throttle. Without it each process picks a random key.
+
+The throttle is per process: the same email may request 3 links per 15 minutes (6 per 12 hours), and one IP may make 10 requests per 15 minutes (30 per 12 hours). A throttled request still answers 201 and sends no email. The values live in `apps/backend/src/lib/password-reset-rate-limit.ts`.
+
 ### Return and exchange requests
 
 Customers ask for a return or exchange at `/[countryCode]/account/returns`. Only delivered orders inside the return window are eligible. The merchant reviews the requests in Admin > Returns.

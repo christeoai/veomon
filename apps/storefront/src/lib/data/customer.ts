@@ -275,6 +275,81 @@ export async function transferCart() {
   revalidateTag(cartCacheTag, { expire: 0 })
 }
 
+export type PasswordResetState =
+  | { state: "sent"; email: string }
+  | { state: "success" }
+  | { state: "error"; error: string }
+  | null
+
+// Asks the backend to email a reset link. The route answers 201 whether or not
+// the address is registered, so the form always shows the same confirmation and
+// an unknown address cannot be detected here.
+export async function requestPasswordReset(
+  _currentState: PasswordResetState,
+  formData: FormData
+): Promise<PasswordResetState> {
+  const email = String(formData.get("email") ?? "").trim()
+
+  if (!email || !email.includes("@")) {
+    return { state: "error", error: "Enter a valid email address." }
+  }
+
+  try {
+    await sdk.auth.resetPassword("customer", "emailpass", {
+      identifier: email,
+    })
+  } catch {
+    return {
+      state: "error",
+      error: "We could not send the reset email. Try again in a moment.",
+    }
+  }
+
+  return { state: "sent", email }
+}
+
+// Sets a new password with the token from the reset link. The token is
+// single-use and expires after 15 minutes.
+export async function resetPassword(
+  _currentState: PasswordResetState,
+  formData: FormData
+): Promise<PasswordResetState> {
+  const token = String(formData.get("token") ?? "").trim()
+  const password = String(formData.get("password") ?? "")
+  const confirmation = String(formData.get("confirm_password") ?? "")
+
+  if (!token) {
+    return {
+      state: "error",
+      error: "This reset link is invalid or has expired. Request a new one.",
+    }
+  }
+
+  if (password.length < 8) {
+    return { state: "error", error: "Use at least 8 characters." }
+  }
+
+  if (password !== confirmation) {
+    return { state: "error", error: "The passwords do not match." }
+  }
+
+  try {
+    await sdk.auth.updateProvider(
+      "customer",
+      "emailpass",
+      { password },
+      token
+    )
+  } catch {
+    return {
+      state: "error",
+      error: "This reset link is invalid or has expired. Request a new one.",
+    }
+  }
+
+  return { state: "success" }
+}
+
 export const addCustomerAddress = async (
   currentState: Record<string, unknown>,
   formData: FormData
