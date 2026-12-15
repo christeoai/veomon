@@ -2,6 +2,11 @@ import fs from 'fs'
 import path from 'path'
 import { loadEnv, defineConfig } from '@medusajs/framework/utils'
 
+import {
+  buildMailerFromAddress,
+  buildSmtpUrl,
+} from './src/lib/smtp-config'
+
 loadEnv(process.env.NODE_ENV || 'development', process.cwd())
 
 // The mailer resolves MAILER_TEMPLATES_DIR against the process cwd and falls
@@ -108,21 +113,8 @@ const isIntegrationTest = process.env.NODE_ENV === 'test'
 // and never logged. The mailer plugin sends its own event emails directly and
 // does not register an email notification provider, so this provider is the
 // only one on the email channel.
-const smtpHost = process.env.MAILER_SMTP_HOST
-const smtpPort = process.env.MAILER_SMTP_PORT || '587'
-const smtpUser = process.env.MAILER_SMTP_USER
-const smtpPass = process.env.MAILER_SMTP_PASS
-const smtpUrl = smtpHost
-  ? `smtp://${smtpUser ? `${encodeURIComponent(smtpUser)}:${encodeURIComponent(smtpPass || '')}@` : ''}${smtpHost}:${smtpPort}${
-      process.env.MAILER_SMTP_SECURE === 'true' ? '?secure=true' : ''
-    }`
-  : undefined
-
-const mailerFromAddress = process.env.MAILER_FROM_ADDRESS_1 || 'no-reply@localhost'
-const mailerFromName = process.env.MAILER_FROM_NAME_1
-const digitalDownloadEmailFrom = mailerFromName
-  ? `${mailerFromName} <${mailerFromAddress}>`
-  : mailerFromAddress
+const smtpUrl = buildSmtpUrl()
+const digitalDownloadEmailFrom = buildMailerFromAddress()
 
 // Production runs two processes from the same build: the API server
 // (MEDUSA_WORKER_MODE=server) and a worker (MEDUSA_WORKER_MODE=worker).
