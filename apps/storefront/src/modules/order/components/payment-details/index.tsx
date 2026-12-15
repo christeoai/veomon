@@ -9,8 +9,37 @@ type PaymentDetailsProps = {
   order: HttpTypes.StoreOrder
 }
 
+const PAYMENT_STATUS_LABELS: Record<
+  HttpTypes.StoreOrder["payment_status"],
+  string
+> = {
+  not_paid: "not paid",
+  awaiting: "awaiting payment",
+  authorized: "authorized",
+  partially_authorized: "partially authorized",
+  captured: "paid",
+  partially_captured: "partially paid",
+  partially_refunded: "partially refunded",
+  refunded: "refunded",
+  canceled: "canceled",
+  requires_action: "action required",
+}
+
 const PaymentDetails = ({ order }: PaymentDetailsProps) => {
   const payment = order.payment_collections?.[0].payments?.[0]
+  const isCaptured = ["captured", "partially_captured"].includes(
+    order.payment_status
+  )
+  const paymentTimestamp = isCaptured ? payment?.captured_at : undefined
+  const paymentStatus = PAYMENT_STATUS_LABELS[order.payment_status]
+  const formattedPaymentTimestamp = paymentTimestamp
+    ? paymentTimestamp instanceof Date
+      ? paymentTimestamp.toLocaleString()
+      : new Date(paymentTimestamp).toLocaleString()
+    : undefined
+  const paymentStatusDetails = paymentTimestamp
+    ? `${paymentStatus} at ${formattedPaymentTimestamp}`
+    : paymentStatus
 
   return (
     <div>
@@ -41,13 +70,11 @@ const PaymentDetails = ({ order }: PaymentDetailsProps) => {
                 </Container>
                 <Text data-testid="payment-amount">
                   {isStripeLike(payment.provider_id) && payment.data?.card_last4
-                    ? `**** **** **** ${payment.data.card_last4}`
+                    ? `**** **** **** ${payment.data.card_last4} · ${paymentStatusDetails}`
                     : `${convertToLocale({
                         amount: payment.amount,
                         currency_code: order.currency_code,
-                      })} paid at ${new Date(
-                        payment.created_at ?? ""
-                      ).toLocaleString()}`}
+                      })} ${paymentStatusDetails}`}
                 </Text>
               </div>
             </div>
