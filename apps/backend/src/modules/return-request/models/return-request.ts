@@ -33,6 +33,9 @@ const ReturnRequest = model.define("return_request", {
   // The order can change later, so the request keeps what the customer asked for.
   items: model.json(),
   admin_note: model.text().nullable(),
+  tracking_number: model.text().nullable(),
+  // Link to the carrier's tracking page, as the customer pasted it.
+  tracking_url: model.text().nullable(),
   resolved_at: model.dateTime().nullable(),
 })
 

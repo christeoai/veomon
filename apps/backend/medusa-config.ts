@@ -172,6 +172,12 @@ module.exports = defineConfig({
           : [],
       },
     },
+    // Customer self-service return and exchange requests. The record is for
+    // the merchant to review; the actual return or exchange is still created
+    // in the order page so refunds and inventory follow the standard flow.
+    {
+      resolve: './src/modules/return-request',
+    },
     {
       resolve: '@medusajs/medusa/locking',
       options: {

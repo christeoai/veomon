@@ -2,10 +2,13 @@ import {
   authenticate,
   configureStoreSearch,
   defineMiddlewares,
+  validateAndTransformBody,
   type MedusaNextFunction,
   type MedusaRequest,
   type MedusaResponse,
 } from '@medusajs/framework/http'
+
+import { SubmitReturnTrackingSchema } from './store/return-requests/validators'
 
 type DigitalDownloadsModule = {
   retrieveDigitalProductConfig: (id: string) => Promise<unknown>
@@ -114,6 +117,26 @@ export default defineMiddlewares({
         authenticate('customer', ['session', 'bearer'], {
           allowUnauthenticated: true,
         }),
+      ],
+    },
+    {
+      // Return requests belong to one customer: the routes read the customer
+      // from the session and never from the body.
+      method: ['GET', 'POST'],
+      matcher: '/store/return-requests',
+      middlewares: [authenticate('customer', ['session', 'bearer'])],
+    },
+    {
+      method: ['GET'],
+      matcher: '/store/return-requests/:id',
+      middlewares: [authenticate('customer', ['session', 'bearer'])],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/return-requests/:id/tracking',
+      middlewares: [
+        authenticate('customer', ['session', 'bearer']),
+        validateAndTransformBody(SubmitReturnTrackingSchema),
       ],
     },
     {

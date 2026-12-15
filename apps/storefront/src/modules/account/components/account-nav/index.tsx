@@ -1,6 +1,10 @@
 "use client"
 
-import { ArrowDownTray, ArrowRightOnRectangle } from "@medusajs/icons"
+import {
+  ArrowDownTray,
+  ArrowPath,
+  ArrowRightOnRectangle,
+} from "@medusajs/icons"
 import { clx } from "@modules/common/components/ui"
 import { useParams, usePathname } from "next/navigation"
 
@@ -90,6 +94,19 @@ const AccountNav = ({
                 </li>
                 <li>
                   <LocalizedClientLink
+                    href="/account/returns"
+                    className="flex items-center justify-between py-4 border-b border-gray-200 px-8"
+                    data-testid="returns-link"
+                  >
+                    <div className="flex items-center gap-x-2">
+                      <ArrowPath className="w-5 h-5" />
+                      <span>Returns</span>
+                    </div>
+                    <ChevronDown className="transform -rotate-90" />
+                  </LocalizedClientLink>
+                </li>
+                <li>
+                  <LocalizedClientLink
                     href="/account/downloads"
                     className="flex items-center justify-between py-4 border-b border-gray-200 px-8"
                     data-testid="downloads-link"
@@ -161,6 +178,15 @@ const AccountNav = ({
                   data-testid="orders-link"
                 >
                   Orders
+                </AccountNavLink>
+              </li>
+              <li>
+                <AccountNavLink
+                  href="/account/returns"
+                  route={route!}
+                  data-testid="returns-link"
+                >
+                  Returns
                 </AccountNavLink>
               </li>
               <li>

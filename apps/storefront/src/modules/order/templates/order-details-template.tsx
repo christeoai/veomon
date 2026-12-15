@@ -25,13 +25,26 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
     <div className="flex flex-col justify-center gap-y-4">
       <div className="flex gap-2 justify-between items-center">
         <h1 className="text-2xl-semi">Order details</h1>
-        <LocalizedClientLink
-          href="/account/orders"
-          className="flex gap-2 items-center text-ui-fg-subtle hover:text-ui-fg-base"
-          data-testid="back-to-overview-button"
-        >
-          <XMark /> Back to overview
-        </LocalizedClientLink>
+        <div className="flex items-center gap-x-4">
+          {["delivered", "partially_delivered"].includes(
+            order.fulfillment_status ?? ""
+          ) && (
+            <LocalizedClientLink
+              href={`/account/returns/new?order_id=${order.id}`}
+              className="text-small-semi underline"
+              data-testid="request-return-link"
+            >
+              Request a return or exchange
+            </LocalizedClientLink>
+          )}
+          <LocalizedClientLink
+            href="/account/orders"
+            className="flex gap-2 items-center text-ui-fg-subtle hover:text-ui-fg-base"
+            data-testid="back-to-overview-button"
+          >
+            <XMark /> Back to overview
+          </LocalizedClientLink>
+        </div>
       </div>
       <div
         className="flex flex-col gap-4 h-full bg-white w-full"
