@@ -1,6 +1,27 @@
 import "server-only"
 import { cookies as nextCookies } from "next/headers"
 
+// Reads the `exp` claim without verifying the signature. The backend checks
+// the signature; here the only question is whether the stored token can still
+// log the customer in, so the pages do not look signed in with a dead session.
+const isExpired = (token: string): boolean => {
+  const payload = token.split(".")[1]
+
+  if (!payload) {
+    return true
+  }
+
+  try {
+    const claims = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8")
+    ) as { exp?: unknown }
+
+    return typeof claims.exp === "number" && claims.exp * 1000 <= Date.now()
+  } catch {
+    return true
+  }
+}
+
 export const getAuthHeaders = async (): Promise<
   { authorization: string } | Record<string, never>
 > => {
@@ -8,7 +29,10 @@ export const getAuthHeaders = async (): Promise<
     const cookies = await nextCookies()
     const token = cookies.get("_medusa_jwt")?.value
 
-    if (!token) {
+    // An expired token is treated as no session at all. The account layout then
+    // renders the sign-in page even when the customer lookup is served from the
+    // data cache, and the login form replaces the dead cookie.
+    if (!token || isExpired(token)) {
       return {}
     }
 
