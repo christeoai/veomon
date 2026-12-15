@@ -322,6 +322,7 @@ const BlogPage = () => {
         onOpenChange={setPostOpen}
         post={editingPost}
         categories={categories}
+        availablePosts={posts}
         onSaved={refresh}
       />
 

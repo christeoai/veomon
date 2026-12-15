@@ -29,6 +29,8 @@ export type BlogPost = BlogPostSummary & {
   seo_description?: string | null
   updated_at?: string | null
   products?: { id: string }[]
+  related_post_ids?: string[]
+  related_posts?: BlogPostSummary[]
 }
 
 export const listBlogCategories = async (): Promise<BlogCategory[]> => {

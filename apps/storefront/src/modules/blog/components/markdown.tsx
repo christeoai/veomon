@@ -1,6 +1,34 @@
+import { isValidElement, type ReactNode } from "react"
 import ReactMarkdown from "react-markdown"
+import { headingSlug } from "../lib/article"
+
+const textContent = (node: ReactNode): string => {
+  if (typeof node === "string" || typeof node === "number") {
+    return String(node)
+  }
+
+  if (Array.isArray(node)) {
+    return node.map(textContent).join("")
+  }
+
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return textContent(node.props.children)
+  }
+
+  return ""
+}
 
 const Markdown = ({ content }: { content: string }) => {
+  const headingCounts = new Map<string, number>()
+
+  const getHeadingId = (children: ReactNode) => {
+    const baseId = headingSlug(textContent(children))
+    const count = headingCounts.get(baseId) ?? 0
+    headingCounts.set(baseId, count + 1)
+
+    return count ? `${baseId}-${count + 1}` : baseId
+  }
+
   return (
     <div className="flex flex-col gap-y-4 text-ui-fg-base">
       <ReactMarkdown
@@ -11,7 +39,10 @@ const Markdown = ({ content }: { content: string }) => {
             </h1>
           ),
           h2: ({ children }) => (
-            <h2 className="txt-compact-large-plus mt-8 first:mt-0">
+            <h2
+              id={getHeadingId(children)}
+              className="scroll-mt-24 txt-compact-large-plus mt-10 first:mt-0"
+            >
               {children}
             </h2>
           ),

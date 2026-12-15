@@ -15,6 +15,7 @@ export const createPostSchema = z.object({
   published_at: z.string().datetime().nullish(),
   category_id: z.string().nullish(),
   product_ids: z.array(z.string()).optional(),
+  related_post_ids: z.array(z.string()).optional(),
 })
 
 export const updatePostSchema = createPostSchema.partial().extend({

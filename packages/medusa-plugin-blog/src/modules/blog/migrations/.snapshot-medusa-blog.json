@@ -487,6 +487,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "related_posts": {
+          "name": "related_posts",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'{\"ids\":[]}'",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
         "published_at": {
           "name": "published_at",
           "type": "timestamptz",

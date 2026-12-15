@@ -17,6 +17,7 @@ const Post = model.define("blog_post", {
   cover_image: model.text().nullable(),
   seo_title: model.text().nullable(),
   seo_description: model.text().nullable(),
+  related_posts: model.json().default({ ids: [] }),
   published_at: model.dateTime().nullable(),
   category: model
     .belongsTo(() => Category, {

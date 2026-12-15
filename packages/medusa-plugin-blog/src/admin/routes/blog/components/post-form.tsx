@@ -15,6 +15,7 @@ import { sdk } from "../../../lib/sdk"
 import MarkdownEditor from "./markdown-editor"
 import MediaPicker from "./media-picker"
 import ProductPicker from "./product-picker"
+import RelatedPostPicker from "./related-post-picker"
 import type { BlogCategory, BlogPost, BlogProductRef } from "../types"
 
 type PostFormProps = {
@@ -22,6 +23,7 @@ type PostFormProps = {
   onOpenChange: (open: boolean) => void
   post?: BlogPost | null
   categories: BlogCategory[]
+  availablePosts: BlogPost[]
   onSaved: () => void
 }
 
@@ -38,6 +40,7 @@ const PostForm = ({
   onOpenChange,
   post,
   categories,
+  availablePosts,
   onSaved,
 }: PostFormProps) => {
   const [title, setTitle] = useState("")
@@ -51,6 +54,7 @@ const PostForm = ({
   const [seoDescription, setSeoDescription] = useState("")
   const [categoryId, setCategoryId] = useState("none")
   const [products, setProducts] = useState<BlogProductRef[]>([])
+  const [relatedPostIds, setRelatedPostIds] = useState<string[]>([])
   const [coverPickerOpen, setCoverPickerOpen] = useState(false)
 
   useEffect(() => {
@@ -69,6 +73,7 @@ const PostForm = ({
     setSeoDescription(post?.seo_description ?? "")
     setCategoryId(post?.category?.id ?? "none")
     setProducts(post?.products ?? [])
+    setRelatedPostIds(post?.related_post_ids ?? [])
   }, [open, post])
 
   const mutation = useMutation({
@@ -85,6 +90,7 @@ const PostForm = ({
         seo_description: seoDescription || null,
         category_id: categoryId === "none" ? null : categoryId,
         product_ids: products.map((product) => product.id),
+        related_post_ids: relatedPostIds,
       }
 
       return sdk.client.fetch<{ post: BlogPost }>(
@@ -300,6 +306,12 @@ const PostForm = ({
             </div>
 
             <ProductPicker selected={products} onChange={setProducts} />
+            <RelatedPostPicker
+              availablePosts={availablePosts}
+              currentPostId={post?.id}
+              selectedIds={relatedPostIds}
+              onChange={setRelatedPostIds}
+            />
           </div>
         </FocusModal.Body>
         <FocusModal.Footer>

@@ -43,7 +43,10 @@ const retrieveBlogPost = async (
     )
   }
 
-  return post
+  return {
+    ...post,
+    related_post_ids: post.related_posts?.ids ?? [],
+  }
 }
 
 export async function GET(

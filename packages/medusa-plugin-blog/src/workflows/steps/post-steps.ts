@@ -9,10 +9,15 @@ export const createPostStep = createStep(
   "create-post",
   async (input: CreateBlogPostInput, { container }) => {
     const service = container.resolve<BlogModuleService>(BLOG_MODULE)
-    const { product_ids: _productIds, ...data } = input
+    const {
+      product_ids: _productIds,
+      related_post_ids,
+      ...data
+    } = input
 
     const post = await service.createBlogPosts({
       ...data,
+      related_posts: { ids: related_post_ids ?? [] },
       status: data.status ?? PostStatus.DRAFT,
       published_at: data.published_at
         ? new Date(data.published_at)
@@ -49,8 +54,16 @@ export const updatePostStep = createStep(
       )
     }
 
-    const { product_ids: _productIds, ...data } = input
+    const {
+      product_ids: _productIds,
+      related_post_ids,
+      ...data
+    } = input
     const update: Record<string, unknown> = { ...data }
+
+    if (related_post_ids !== undefined) {
+      update.related_posts = { ids: related_post_ids }
+    }
 
     if (data.published_at !== undefined) {
       update.published_at = data.published_at
@@ -84,6 +97,7 @@ export const updatePostStep = createStep(
       cover_image: previous.cover_image,
       seo_title: previous.seo_title,
       seo_description: previous.seo_description,
+      related_posts: previous.related_posts,
       published_at: previous.published_at,
       category_id: (previous as { category_id?: string | null }).category_id,
     } as never)

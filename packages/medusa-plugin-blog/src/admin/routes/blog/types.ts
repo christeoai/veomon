@@ -37,4 +37,5 @@ export type BlogPost = {
   published_at?: string | null
   category?: BlogCategory | null
   products?: BlogProductRef[]
+  related_post_ids?: string[]
 }

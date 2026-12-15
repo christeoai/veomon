@@ -25,6 +25,7 @@ const POST_FIELDS = [
   "cover_image",
   "seo_title",
   "seo_description",
+  "related_posts",
   "published_at",
   "created_at",
   "updated_at",
@@ -64,7 +65,10 @@ export async function GET(
   })
 
   res.json({
-    posts: data,
+    posts: data.map((post) => ({
+      ...post,
+      related_post_ids: post.related_posts?.ids ?? [],
+    })),
     count: metadata?.count ?? data.length,
     offset: skip,
     limit: take,

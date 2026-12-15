@@ -16,6 +16,7 @@ export interface CreateBlogPostInput {
   published_at?: string | Date | null
   category_id?: string | null
   product_ids?: string[]
+  related_post_ids?: string[]
 }
 
 export interface UpdateBlogPostInput
