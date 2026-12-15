@@ -6,7 +6,7 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "dev": "pnpm -r dev",
+    "dev": "turbo dev",
     "build": "pnpm -r build",
     "start": "turbo start",
     "lint": "turbo lint",
