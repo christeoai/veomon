@@ -124,9 +124,34 @@ const digitalDownloadEmailFrom = mailerFromName
   ? `${mailerFromName} <${mailerFromAddress}>`
   : mailerFromAddress
 
+// Production runs two processes from the same build: the API server
+// (MEDUSA_WORKER_MODE=server) and a worker (MEDUSA_WORKER_MODE=worker).
+// Scheduled jobs, subscribers and long workflows run in the worker, so a
+// restart or deploy of the API no longer interrupts them. "shared" (the
+// default) runs both in one process, which is fine for development.
+const workerModes = ['shared', 'worker', 'server'] as const
+type WorkerMode = (typeof workerModes)[number]
+
+const configuredWorkerMode = process.env.MEDUSA_WORKER_MODE as
+  | WorkerMode
+  | undefined
+const workerMode: WorkerMode =
+  configuredWorkerMode && workerModes.includes(configuredWorkerMode)
+    ? configuredWorkerMode
+    : 'shared'
+
+// Redis is what lets the API and the worker see the same events, workflow
+// runs and cache entries. Without REDIS_URL each process keeps its own
+// in-memory copies, so an event published by the API never reaches the
+// worker and its subscribers. Set REDIS_URL in production; leave it empty in
+// development to keep the in-memory modules.
+const redisUrl = process.env.REDIS_URL
+
 module.exports = defineConfig({
   projectConfig: {
     databaseUrl: process.env.DATABASE_URL,
+    redisUrl,
+    workerMode,
     http: {
       storeCors: process.env.STORE_CORS!,
       adminCors: process.env.ADMIN_CORS!,
@@ -194,6 +219,27 @@ module.exports = defineConfig({
     },
   ],
   modules: [
+    // Swap the in-memory defaults for the Redis versions only when Redis is
+    // configured, so development keeps working without a Redis server. The
+    // event bus carries events between the API and the worker, the workflow
+    // engine keeps workflow runs in one place, and the cache is shared.
+    ...(redisUrl
+      ? [
+          {
+            resolve: '@medusajs/medusa/event-bus-redis',
+            options: { redisUrl },
+          },
+          {
+            resolve: '@medusajs/medusa/cache-redis',
+            options: { redisUrl },
+          },
+          {
+            resolve: '@medusajs/medusa/workflow-engine-redis',
+            // This module nests its connection under `redis`.
+            options: { redis: { redisUrl } },
+          },
+        ]
+      : []),
     {
       resolve: '@medusajs/medusa/notification',
       options: {
