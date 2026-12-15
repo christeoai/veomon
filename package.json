@@ -16,6 +16,9 @@
     "storefront:dev": "turbo dev --filter=@dtc/storefront"
   },
   "pnpm": {
+    "patchedDependencies": {
+      "@makecrypto/medusa-plugin-digital-downloads@0.4.0": "patches/@makecrypto__medusa-plugin-digital-downloads@0.4.0.patch"
+    },
     "overrides": {
       "@types/react": "^19.3.0",
       "@types/react-dom": "^19.3.0",

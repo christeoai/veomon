@@ -38,6 +38,50 @@ const digitalDownloadsLocalRoot = path.resolve(
   process.env.DIGITAL_DOWNLOADS_LOCAL_ROOT || 'uploads/digital-downloads'
 )
 
+// Protected digital files stay on local disk by default. Set
+// DIGITAL_DOWNLOADS_STORAGE_PROVIDER=s3 to use a private S3-compatible bucket
+// (AWS S3, Cloudflare R2, MinIO, ...). Keep the local root configured: the
+// plugin rejects a partial S3 configuration and the local driver must remain
+// available for a later migration.
+const digitalDownloadsStorageProvider =
+  process.env.DIGITAL_DOWNLOADS_STORAGE_PROVIDER === 's3'
+    ? ('s3' as const)
+    : ('local' as const)
+
+// An empty .env entry must behave like an unset value. The plugin falls back to
+// these environment variables itself, so remove the empty value instead of
+// passing undefined: a blank endpoint would otherwise fail URL validation and a
+// blank session token would be sent as a credential.
+function optionalDigitalDownloadsEnv(name: string) {
+  const value = process.env[name]?.trim()
+  if (!value) {
+    delete process.env[name]
+    return undefined
+  }
+  process.env[name] = value
+  return value
+}
+
+const digitalDownloadsS3Bucket = process.env.DIGITAL_DOWNLOADS_S3_BUCKET
+const digitalDownloadsS3 =
+  digitalDownloadsStorageProvider === 's3' && digitalDownloadsS3Bucket
+    ? {
+        bucket: digitalDownloadsS3Bucket,
+        region: process.env.DIGITAL_DOWNLOADS_S3_REGION || 'us-east-1',
+        endpoint: optionalDigitalDownloadsEnv(
+          'DIGITAL_DOWNLOADS_S3_ENDPOINT'
+        ),
+        accessKeyId: process.env.DIGITAL_DOWNLOADS_S3_ACCESS_KEY_ID,
+        secretAccessKey: process.env.DIGITAL_DOWNLOADS_S3_SECRET_ACCESS_KEY,
+        sessionToken: optionalDigitalDownloadsEnv(
+          'DIGITAL_DOWNLOADS_S3_SESSION_TOKEN'
+        ),
+        prefix: process.env.DIGITAL_DOWNLOADS_S3_PREFIX || 'digital-downloads',
+        forcePathStyle:
+          process.env.DIGITAL_DOWNLOADS_S3_FORCE_PATH_STYLE === 'true',
+      }
+    : undefined
+
 // MakePay (crypto checkout) runs in OAuth mode: the merchant connects from
 // Admin > Settings > MakePay and the tokens are stored encrypted in the
 // database. The plugin and the payment provider must receive the same options.
@@ -139,11 +183,12 @@ module.exports = defineConfig({
         encryptionKey: process.env.DIGITAL_DOWNLOADS_ENCRYPTION_KEY,
         tokenSecret: process.env.DIGITAL_DOWNLOADS_TOKEN_SECRET,
         storage: {
-          defaultProvider: 'local' as const,
+          defaultProvider: digitalDownloadsStorageProvider,
           local: {
             rootPath: digitalDownloadsLocalRoot,
             signingSecret: process.env.DIGITAL_DOWNLOADS_LOCAL_SIGNING_SECRET,
           },
+          ...(digitalDownloadsS3 ? { s3: digitalDownloadsS3 } : {}),
         },
       },
     },

@@ -1,0 +1,26 @@
+diff --git a/.medusa/server/src/admin/index.js b/.medusa/server/src/admin/index.js
+index 0ae9d4f..69c21b7 100644
+--- a/.medusa/server/src/admin/index.js
++++ b/.medusa/server/src/admin/index.js
+@@ -1606,7 +1606,7 @@ const DigitalDownloadDetailPage = () => {
+       PageHeader,
+       {
+         actions: /* @__PURE__ */ jsxRuntime.jsxs(jsxRuntime.Fragment, { children: [
+-          /* @__PURE__ */ jsxRuntime.jsxs(
++          config2.metadata?.orphaned_at ? null : /* @__PURE__ */ jsxRuntime.jsxs(
+             ui.Button,
+             {
+               onClick: () => navigate(`/products/${config2.product_id}`),
+diff --git a/.medusa/server/src/admin/index.mjs b/.medusa/server/src/admin/index.mjs
+index 09918be..66e6f7f 100644
+--- a/.medusa/server/src/admin/index.mjs
++++ b/.medusa/server/src/admin/index.mjs
+@@ -1603,7 +1603,7 @@ const DigitalDownloadDetailPage = () => {
+       PageHeader,
+       {
+         actions: /* @__PURE__ */ jsxs(Fragment, { children: [
+-          /* @__PURE__ */ jsxs(
++          config2.metadata?.orphaned_at ? null : /* @__PURE__ */ jsxs(
+             Button,
+             {
+               onClick: () => navigate(`/products/${config2.product_id}`),
