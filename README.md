@@ -177,8 +177,14 @@ The storefront is configured via environment variables in `apps/storefront/.env.
 | `NEXT_PUBLIC_DEFAULT_REGION` | Default region country code | `dk` |
 | `NEXT_PUBLIC_BASE_URL` | Base URL of the storefront | `https://localhost:8000` |
 | `NEXT_PUBLIC_STRIPE_KEY` | Stripe publishable key (optional) | — |
+| `NEXT_PUBLIC_MEDUSA_PAYMENTS_PUBLISHABLE_KEY` | Medusa Payments publishable key (optional) | — |
 | `NEXT_PUBLIC_ADYEN_CLIENT_KEY` | Adyen client key (optional), when the Adyen payment provider is registered in the backend | — |
 | `NEXT_PUBLIC_ADYEN_ENVIRONMENT` | Adyen environment, `test` or `live` (optional) | `test` |
+| `NEXT_PUBLIC_MAKEPAY_CHECKOUT_ORIGIN` | Comma-separated origins the hosted MakePay checkout may redirect to (optional) | `https://makepay.io,https://www.makepay.io` |
+| `MAKEPAY_CHECKOUT_ORIGIN` | Server-side copy of the same allowlist (optional) | — |
+| `MEDUSA_BACKEND_URL` | Backend address used by server-side routes; falls back to `NEXT_PUBLIC_MEDUSA_BACKEND_URL` (optional) | — |
+| `REVALIDATE_SECRET` | Shared secret for `POST /api/revalidate`; must match `STOREFRONT_REVALIDATE_SECRET` in the backend (optional) | — |
+| `MEDUSA_CLOUD_S3_HOSTNAME` / `MEDUSA_CLOUD_S3_PATHNAME` | Allow `next/image` to load product images from an S3-compatible host (optional, set both) | — |
 
 ### Password reset
 

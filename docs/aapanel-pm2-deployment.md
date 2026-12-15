@@ -28,8 +28,22 @@
   ├── https://shop.example.com ──► Nginx ──► 127.0.0.1:8000  (Next.js，PM2: veomon-storefront)
   │
   └── https://api.example.com  ──► Nginx ──► 127.0.0.1:9000  (Medusa API，PM2: veomon-backend)
-                                              └── 127.0.0.1:5432 PostgreSQL (本机或云数据库)
+
+后台进程：PM2: veomon-worker（127.0.0.1:9001，只开 /health）—— 定时任务、订阅者、长时间工作流
+
+两个 Medusa 进程共用：
+  127.0.0.1:5432 PostgreSQL
+  127.0.0.1:6379 Redis（事件、工作流状态、缓存）
 ```
+
+生产环境跑**两个** Medusa 进程，来自同一份构建产物：
+
+| PM2 进程 | `MEDUSA_WORKER_MODE` | 职责 |
+| --- | --- | --- |
+| `veomon-backend` | `server` | 只处理 HTTP 请求（Store/Admin API），端口 9000 |
+| `veomon-worker` | `worker` | 定时任务、事件订阅者、延迟/长时间工作流；端口 9001 只有 `/health` |
+
+两者通过 Redis 共享事件、工作流状态和缓存，所以 **Redis 是生产必需的**（见第 5、7 节）。
 
 推荐用两个站点/子域名：API 与前台分离，`/app`、`/static`、webhook 回调都不需要额外改写路径。若坚持单域名，需要额外的 Nginx 路径分流，超出本文范围。
 
@@ -41,7 +55,7 @@
 
 1. 安装 aaPanel，登录面板。
 2. App Store 安装：**Nginx**（1.24+）、**PostgreSQL Manager**（15 或 16）、**Node.js Version Manager**。
-3. 防火墙只放行 `80`、`443`（以及面板端口和你自己的 SSH 端口）。`9000`、`8000`、`5432` **不要**对公网开放，后两者只监听 `127.0.0.1`。
+3. 防火墙只放行 `80`、`443`（以及面板端口和你自己的 SSH 端口）。`9000`、`8000`、`9001`、`5432`、`6379` **不要**对公网开放；它们都只监听 `127.0.0.1`。
 
 ```bash
 # 时区（可选，但影响订单时间与定时任务）
@@ -185,6 +199,13 @@ MAILER_FROM_ADDRESS_1=noreply@example.com
 MAILER_TEMPLATES_DIR=src/email_templates
 MAILER_LOGO_URL=https://shop.example.com/logo.png
 
+# ---------- 忘记密码 ----------
+# 重置链接由 STOREFRONT_URL 拼成：<STOREFRONT_URL>/reset-password?token=...
+# 邮件走上面的 MAILER_SMTP_*。STOREFRONT_URL 缺失或不是合法地址时不会发信，
+# 只在日志里写一条警告。
+# 可选：固定限流器指纹用的 HMAC 密钥；不填则每个进程随机生成。
+PASSWORD_RESET_RATE_LIMIT_SECRET=
+
 # ---------- 退货 / 换货申请 ----------
 # 顾客在“我的账户 > Returns”提交申请，后台“Returns”页面审核。
 # 只有已发货完成（delivered / partially_delivered）的订单可以申请。
@@ -207,6 +228,24 @@ MAKEPAY_STOREFRONT_RETURN_URL=https://shop.example.com/dk/checkout/makepay/retur
 MAKEPAY_ENCRYPTION_KEY=<base64(32字节)>
 MEDUSA_ADMIN_PATH=/app
 
+# ---------- 数字下载（受保护文件） ----------
+# 必须写**绝对路径**。生产进程从 .medusa/server 启动，相对路径会解析到
+# .medusa/server/uploads/...，与开发时的目录不同，插件会以「storage namespace
+# is missing or changed」拒绝启动。
+DIGITAL_DOWNLOADS_LOCAL_ROOT=/www/wwwroot/veomon/apps/backend/uploads/digital-downloads
+# 默认 local。改用 S3 / Cloudflare R2 时设为 s3，并填写第 5.1 节的变量。
+DIGITAL_DOWNLOADS_STORAGE_PROVIDER=local
+
+# ---------- Redis ----------
+# 生产必需：API 进程与 worker 进程靠它共享事件、工作流状态和缓存。
+# 只监听本机，不要对公网开放。留空会退回进程内内存实现，两个进程就各看各的。
+REDIS_URL=redis://127.0.0.1:6379
+
+# ---------- 进程模式 ----------
+# 这个值由第 7 节的 PM2 env 传入，每个进程不同，所以这里留空或注释掉。
+# 只在一行命令里手动启动时才需要写，可选值见第 7 节。
+# MEDUSA_WORKER_MODE=server
+
 # ---------- 清理任务（定时删除未完成的购物车） ----------
 # 购物车超过这么多天没有变化就删除，默认 30。
 # 门店购物车页的“保留 N 天”提示也从这里取天数（见第 7.5 节），改完重启即可。
@@ -220,7 +259,9 @@ DB_NAME=veomon
 
 说明：
 
-- `REDIS_URL` 可以不填。当前 `medusa-config.ts` 没有注册 Redis 模块，启动日志里的 “redisUrl not found. A fake redis instance will be used.” 属于正常提示。
+- `REDIS_URL` 配了值，`medusa-config.ts` 就会把事件总线、缓存、工作流引擎换成 Redis 版；不配则用进程内存版（仅适合开发）。启动日志里 “redisUrl not found. A fake redis instance will be used.” 说明 Redis 没生效，生产环境不要出现这句。
+- `MEDUSA_WORKER_MODE` 由 PM2 的 `env` 传入时优先于 `.env` 里的同名变量，因此两个进程可以共用一个 `.env`。
+- 忘记密码限流是**进程内固定窗口**：同一邮箱 15 分钟 3 次、12 小时 6 次；同一 IP 15 分钟 10 次、12 小时 30 次。超限仍返回 201 且不发信，前台提示不变。限流值写在 `apps/backend/src/lib/password-reset-rate-limit.ts`，改完要重启后端。多实例部署时每个进程各算各的；要跨实例统一，需要把计数换成共享存储（Redis）。
 - `JWT_SECRET` / `COOKIE_SECRET` / `PAYPAL_ENCRYPTION_KEY` / `MAKEPAY_ENCRYPTION_KEY` **必须备份**。换掉 `*_ENCRYPTION_KEY` 等于丢失已保存的支付凭据，只能重新在后台连接。
 - 生成随机值：
 
@@ -234,6 +275,79 @@ openssl rand -hex 32        # STOREFRONT_REVALIDATE_SECRET / PAYPAL_ENCRYPTION_K
 ```bash
 chmod 600 /www/wwwroot/veomon/apps/backend/.env
 ```
+
+### 5.1 数字下载改用 S3 / Cloudflare R2
+
+数字下载默认把受保护文件存在本机 `uploads/digital-downloads`。要存到私有 S3 兼容桶（AWS S3、Cloudflare R2 等），把 `DIGITAL_DOWNLOADS_STORAGE_PROVIDER` 改成 `s3`，再填下面的变量。插件使用 AWS SDK 的 S3 客户端，R2 不需要额外驱动。
+
+**Cloudflare R2 准备**
+
+1. Cloudflare Dashboard → R2 → Create bucket，例如 `veomon-files`。不要开启 Public access。
+2. 创建 R2 API token，权限选 **Object Read & Write**，并限制到该 bucket。
+3. 记下 Account ID、Access Key ID、Secret Access Key。endpoint 是 `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`。
+4. 在 bucket 的 Settings → CORS 中允许 Admin 面板直传：
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://api.example.com"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["content-type", "if-none-match", "x-amz-checksum-sha256"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+**环境变量（R2）**
+
+```dotenv
+DIGITAL_DOWNLOADS_STORAGE_PROVIDER=s3
+DIGITAL_DOWNLOADS_S3_BUCKET=veomon-files
+DIGITAL_DOWNLOADS_S3_REGION=auto
+DIGITAL_DOWNLOADS_S3_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+DIGITAL_DOWNLOADS_S3_ACCESS_KEY_ID=<R2 Access Key ID>
+DIGITAL_DOWNLOADS_S3_SECRET_ACCESS_KEY=<R2 Secret Access Key>
+DIGITAL_DOWNLOADS_S3_PREFIX=digital-downloads
+DIGITAL_DOWNLOADS_S3_FORCE_PATH_STYLE=false
+```
+
+**环境变量（AWS S3）**
+
+与上面相同，但改这三项：
+
+```dotenv
+DIGITAL_DOWNLOADS_S3_REGION=ap-southeast-1   # 换成 bucket 所在区域
+DIGITAL_DOWNLOADS_S3_ENDPOINT=               # 留空，使用 AWS 区域 endpoint
+DIGITAL_DOWNLOADS_S3_FORCE_PATH_STYLE=false
+```
+
+`DIGITAL_DOWNLOADS_S3_ENDPOINT` 和 `DIGITAL_DOWNLOADS_S3_SESSION_TOKEN` 留空等同于未设置：空 endpoint 会回退到 AWS 区域地址，空 session token 不会作为凭证发送。
+
+说明：
+
+- `DIGITAL_DOWNLOADS_LOCAL_ROOT` 仍要保留。即使当前用 S3，插件也要求本地配置存在。
+- bucket 必须私有。顾客下载走插件的鉴权下载路由，不能使用公开对象 URL。
+- `DIGITAL_DOWNLOADS_S3_PREFIX` 是桶内的私有目录。上传的对象形如 `digital-downloads/uploads/...`。
+- 服务器必须能访问 `https://<ACCOUNT_ID>.r2.cloudflarestorage.com:443`。
+- 改了 `.env` 后要同步到构建目录并重启**两个** Medusa 进程：
+
+```bash
+cd /www/wwwroot/veomon/apps/backend
+cp .env .medusa/server/.env.production
+chmod 600 .medusa/server/.env.production
+pm2 reload veomon-backend --update-env
+pm2 reload veomon-worker --update-env
+```
+
+- **已有本地文件时不要直接切到 S3/R2。** 插件会把 endpoint、bucket、prefix 和本地根目录写入存储命名空间指纹。命名空间一变，只要数据库里已有资产或上传记录，进程就会报 `Digital downloads storage namespace is missing or changed` 并拒绝启动。插件没有一键切换命令：已有文件的生产库要按插件文档做一次受控迁移（复制并核对全部对象、更新资产定位、再统一切换），或备份后用空库重新部署。全新部署可以在第一次上传前直接启用。
+- 切换后不要随意改 endpoint、bucket 或 prefix。它们和已有对象的定位绑定。
+
+**验证**
+
+1. 重启后看日志，确认没有存储配置错误。
+2. 在 Admin → Digital Downloads 创建测试 release，上传一个小文件。R2 bucket 里应出现 `<prefix>/uploads/...` 对象，Admin 显示上传完成。
+3. 发布 release，用测试订单走一遍游客下载，确认文件字节和 SHA-256 与上传文件一致。
 
 ---
 
@@ -254,6 +368,14 @@ pnpm --filter "@dtc/backend..." -r build
 - `apps/backend/.medusa/server`：后端编译产物（含 `src/`、`public/admin`、`medusa-config.js`）
 - `apps/backend/.medusa/server/email_templates`：由 `scripts/copy-email-templates.mjs` 复制，保证只发布构建目录时邮件模板也能找到
 - Admin 面板：`apps/backend/.medusa/server/public/admin`，访问路径 `/app`
+
+构建完成后，把 `.env` 复制进构建目录（`medusa start` 从 `.medusa/server` 启动，读的是该目录下的 `.env` / `.env.production`）：
+
+```bash
+cd /www/wwwroot/veomon/apps/backend
+cp .env .medusa/server/.env.production
+chmod 600 .medusa/server/.env.production
+```
 
 内存不足时（构建被 OOM kill）：
 
@@ -287,9 +409,11 @@ NODE_ENV=production pnpm exec medusa exec ./src/scripts/seed-blog.ts
 
 ---
 
-## 7. 用 PM2 启动后端
+## 7. 用 PM2 启动后端（API + worker）
 
-在仓库根目录创建 `ecosystem.config.js`：
+在仓库根目录创建 `ecosystem.config.js`。两个进程共用同一份构建产物和同一个 `.env`，只有 `MEDUSA_WORKER_MODE` 不同。
+
+> 两个进程的 `cwd` 都必须是 **`apps/backend/.medusa/server`**，不是 `apps/backend`。Medusa 2 的 `medusa start` 只从构建目录里找 Admin 的 `index.html`；从 `apps/backend` 启动会报 `Could not find index.html in the admin build directory` 并退出。`script` 因此写成相对构建目录的 `../../node_modules/@medusajs/cli/cli.js`。
 
 ```js
 // /www/wwwroot/veomon/ecosystem.config.js
@@ -297,9 +421,10 @@ module.exports = {
   apps: [
     {
       name: "veomon-backend",
-      cwd: "/www/wwwroot/veomon/apps/backend",
+      // 必须是构建目录：medusa start 从这里读 .env.production 和 public/admin
+      cwd: "/www/wwwroot/veomon/apps/backend/.medusa/server",
       // 直接指向 Medusa CLI 的入口，避免 PM2 找不到 corepack/pnpm 的 shim
-      script: "node_modules/@medusajs/cli/cli.js",
+      script: "../../node_modules/@medusajs/cli/cli.js",
       args: "start --port 9000 --host 127.0.0.1",
       interpreter: "node",
       instances: 1,
@@ -307,6 +432,8 @@ module.exports = {
       env: {
         NODE_ENV: "production",
         PORT: "9000",
+        // HTTP 进程：不跑定时任务、订阅者、工作流
+        MEDUSA_WORKER_MODE: "server",
       },
       max_memory_restart: "1500M",
       // Medusa 收到 SIGTERM 会优雅关停，给它时间
@@ -316,6 +443,31 @@ module.exports = {
       time: true,
       out_file: "/www/wwwlogs/veomon-backend.out.log",
       error_file: "/www/wwwlogs/veomon-backend.err.log",
+      merge_logs: true,
+    },
+    {
+      name: "veomon-worker",
+      cwd: "/www/wwwroot/veomon/apps/backend/.medusa/server",
+      script: "../../node_modules/@medusajs/cli/cli.js",
+      // worker 也会开一个小端口（只有 /health），但不能和 API 抢 9000。
+      // 这个端口不给 Nginx，也不对外开放。
+      args: "start --port 9001 --host 127.0.0.1",
+      interpreter: "node",
+      instances: 1,
+      exec_mode: "fork",
+      env: {
+        NODE_ENV: "production",
+        PORT: "9001",
+        // 只跑定时任务、订阅者、工作流
+        MEDUSA_WORKER_MODE: "worker",
+      },
+      max_memory_restart: "1500M",
+      kill_timeout: 15000,
+      autorestart: true,
+      exp_backoff_restart_delay: 2000,
+      time: true,
+      out_file: "/www/wwwlogs/veomon-worker.out.log",
+      error_file: "/www/wwwlogs/veomon-worker.err.log",
       merge_logs: true,
     },
   ],
@@ -329,6 +481,7 @@ cd /www/wwwroot/veomon
 pm2 start ecosystem.config.js
 pm2 save
 pm2 logs veomon-backend --lines 100
+pm2 logs veomon-worker --lines 100
 ```
 
 本机验证（此时还没有 Nginx）：
@@ -336,13 +489,142 @@ pm2 logs veomon-backend --lines 100
 ```bash
 curl -i http://127.0.0.1:9000/health     # 期望 200 OK
 curl -I http://127.0.0.1:9000/app        # 期望 200，返回 Admin 的 index.html
+# worker 起来后只监听 9001 的 /health
+curl -i http://127.0.0.1:9001/health
+pm2 logs veomon-worker --lines 30 --nostream
 ```
 
-关于进程模型：
+### 7.1 `MEDUSA_WORKER_MODE` 的三个取值
 
-- **不要**用 PM2 的 cluster 模式（`instances > 1` + `exec_mode: cluster`）。Medusa 的订阅者、定时任务在共享模式下会被多份实例重复执行。多核请用 Medusa 自带的集群参数，例如：
-  `args: "start --port 9000 --host 127.0.0.1 --cluster 2 --servers 1 --workers 1"`（PM2 仍保持 `instances: 1, exec_mode: "fork"`，由 Medusa 自己 fork）。
-- 首次上线用单实例最简单，后续再扩。
+由 `medusa-config.ts` 读取，PM2 `env` 里的值优先于 `.env`：
+
+| 取值 | 行为 | 用在哪 |
+| --- | --- | --- |
+| `server` | 只处理 HTTP 请求；不跑定时任务、不跑订阅者、不执行延迟工作流 | `veomon-backend` |
+| `worker` | 不挂 Store/Admin 路由；只跑定时任务、订阅者、工作流（仍会监听自己的端口，只有 `/health`） | `veomon-worker` |
+| `shared` | 一个进程两者都跑 | 开发环境默认值；生产会与 worker 重复执行 |
+
+- 生产环境必须是一个 `server` 加一个 `worker`。两个都用 `shared` 会让定时任务和订阅者执行两次（例如邮件发两次、清理任务被两个进程同时跑）。
+- 非法值会退回 `shared`，不会报错，所以改完用日志确认。
+- 只跑一个 `shared` 进程也能用，但重启 API 会中断正在跑的任务，且任务只能等到进程恢复后才继续。
+
+### 7.2 `REDIS_URL` 的要求
+
+两个进程能分工的前提是它们共享状态，这靠 Redis：
+
+- 配了 `REDIS_URL`，`medusa-config.ts` 会载入 `event-bus-redis`、`cache-redis`、`workflow-engine-redis` 三个模块；事件、工作流状态和缓存都落到 Redis，API 发出的事件才能被 worker 收到。
+- 没配时三个模块退回进程内存版：API 发出的 `order.placed` 等事件只在本进程内分发，worker 什么也收不到，定时任务的锁也不共享。
+- Redis 只需本机可达（`redis://127.0.0.1:6379`），**不要**对公网开放，也不需要密码（若加了密码写成 `redis://:密码@127.0.0.1:6379`）。
+- **Redis 版本要 >= 6.2**。Medusa 的 Admin 会话存储使用 RESP3，会发 `HELLO 3`；旧版（例如 5.0.x）会持续报 `Redis session store error: ERR unknown command 'HELLO'`，后台登录态存不住。装好后先确认版本：
+
+  ```bash
+  redis-cli info server | grep redis_version   # 必须 >= 6.2
+  ```
+
+- 后台会话 cookie 在 `NODE_ENV=production` 时带 `Secure`，只有 HTTPS（或 Nginx 转发的 `X-Forwarded-Proto: https`）才会生效。直接在 `http://` 上打开后台，登录请求会成功但会话存不住，必须走第 8 节的 HTTPS 反代。
+- 启动日志里出现 “redisUrl not found. A fake redis instance will be used.” 就说明 Redis 没生效：检查 `.env` 的 `REDIS_URL`、Redis 是否在跑（`redis-cli ping` 应返回 `PONG`），然后 `pm2 reload` 两个进程。
+- Redis 不可用期间，页面仍可浏览，但下单事件、邮件、缓存失效会停住；建议把 Redis 加入开机自启（`systemctl enable redis` 或 aaPanel 的 Redis 管理器）。
+
+本机实测（2026-12-10，Windows + Redis 8.12.2，替换掉原来的 5.0.14.1）：
+
+| 检查项 | 实际结果 |
+| --- | --- |
+| Redis 版本 | `redis_version:8.12.2`，`127.0.0.1:6379` 返回 `PONG` |
+| 两个进程 | 9000 和 9001 都打印 `Server is ready on port`，无端口冲突 |
+| HELLO 报错 | 两个进程的日志中 0 条 `HELLO` |
+| 登录 | `POST /auth/user/emailpass` 返回 token；`POST /auth/session` 返回 200 并下发 `connect.sid` |
+| 会话持久化 | Redis 里出现 `sess:*` 键，TTL 36000 秒（10 小时） |
+| 会话复用 | 重启 API 进程后，仅带 cookie 请求 `GET /admin/users/me` 仍返回 200 |
+
+这次测试用的是 `NODE_ENV=production` 加 HTTP，所以会话请求额外带了 `X-Forwarded-Proto: https`，与 Nginx 反代的效果相同。未经反代的 `http://127.0.0.1:9000` 不会保存登录态，原因见上一条。
+
+### 7.3 Windows 本机：把 Redis 8.12.2 做成开机服务
+
+本机（Windows + Laragon）的复现步骤。Linux 服务器用 `systemctl enable redis`，不需要这一节。
+
+本机位置：
+
+| 项目 | 值 |
+| --- | --- |
+| 程序目录 | `D:\laragon\bin\redis\redis-x64-8.12.2`（MSYS2 构建，`msys-*.dll` 必须和 exe 同目录） |
+| 旧版本 | 整体移到 `D:\laragon\backup\redis-x64-5.0.14.1`，`bin\redis` 下只留一个版本 |
+| 配置文件 | `D:\laragon\bin\redis\redis-x64-8.12.2\redis.conf` |
+| 数据目录 | `D:\laragon\data\redis`（`dump.rdb`、`appendonlydir\`、`redis.log`） |
+| 服务包装 | NSSM 2.24：`D:\laragon\bin\nssm\nssm.exe` |
+| 服务名 | `Redis`，显示名 `Redis 8.12.2`，启动类型 `AUTO_START`，登录账号 LocalSystem |
+
+MSYS2 版没有 `--service-install`（会报 `Bad directive or wrong number of arguments`），必须用 NSSM 包装。
+
+`redis.conf` 改三行，其余保持默认：
+
+```conf
+logfile "D:/laragon/data/redis/redis.log"
+dir D:/laragon/data/redis
+appendonly yes
+```
+
+安装（管理员 cmd；`.exe` 不在 PATH 里，所以写全路径）：
+
+```bat
+set REDIS_DIR=D:\laragon\bin\redis\redis-x64-8.12.2
+set NSSM=D:\laragon\bin\nssm\nssm.exe
+%NSSM% install Redis "%REDIS_DIR%\redis-server.exe"
+%NSSM% set Redis AppParameters "redis.conf"
+%NSSM% set Redis AppDirectory "%REDIS_DIR%"
+%NSSM% set Redis DisplayName "Redis 8.12.2"
+%NSSM% set Redis Start SERVICE_AUTO_START
+%NSSM% set Redis AppStdout "D:\laragon\data\redis\service-stdout.log"
+%NSSM% set Redis AppStderr "D:\laragon\data\redis\service-stderr.log"
+%NSSM% set Redis AppRotateFiles 1
+%NSSM% set Redis AppRotateOnline 1
+%NSSM% set Redis AppRotateBytes 10485760
+%NSSM% set Redis AppStopMethodConsole 5000
+%NSSM% set Redis AppExit Default Restart
+%NSSM% set Redis AppRestartDelay 2000
+%NSSM% start Redis
+```
+
+两个注意点：
+
+- `AppParameters` 用相对路径 `redis.conf`。用绝对路径时 MSYS2 会拼成 `/redis/redis-x64-8.12.2/D:\laragon\...\redis.conf`，Redis 退出并报 `can't open config file`。配置文件位置由 `AppDirectory` 决定。
+- 停止要等约 5 秒（`AppStopMethodConsole 5000`）。用 `sc stop Redis` 和 `sc start Redis`；`nssm restart` 会卡在 `SERVICE_STOP_PENDING`。
+
+Laragon 指向新版本（不改的话菜单和 PATH 还指 5.0.14.1）：
+
+| 文件 | 设置 |
+| --- | --- |
+| `D:\laragon\usr\profile\default.ini` | `[redis]` 下 `Version=redis-x64-8.12.2` |
+| `D:\laragon\bin\laragon\laragon.cmd` | PATH 里的 `D:\laragon\bin\redis\redis-x64-8.12.2` |
+| `D:\laragon\usr\laragon.ini` | Laragon 启动时会重写这个文件，这次重启后 `Use` 从 `0` 变回 `-1`，所以不要靠它关 Redis。6379 由服务占用，启动和停止用 `sc start Redis`、`sc stop Redis`，不要再用 Laragon 的 Redis 启动项 |
+
+验证（在程序目录里跑 `redis-cli`；`sc` 需要管理员权限）：
+
+```bat
+sc query Redis                                  :: RUNNING
+sc qc Redis                                     :: AUTO_START
+redis-cli ping                                  :: PONG
+redis-cli info server | findstr redis_version   :: 8.12.2
+redis-cli config get dir                        :: /cygdrive/d/laragon/data/redis
+redis-cli set veomon:persist:check ok
+redis-cli save
+sc stop Redis
+sc start Redis
+redis-cli get veomon:persist:check              :: ok
+redis-cli del veomon:persist:check
+```
+
+实测（2026-12-10，重启电脑后）：
+
+| 检查项 | 实际结果 |
+| --- | --- |
+| 开机时间 | `2026-12-10 18:20:28`（`LastBootUpTime`） |
+| Redis 进程 | `redis-server.exe` PID 8956，启动于 `18:20:50`，比开机晚 22 秒 |
+| 服务 | `Redis`，`RUNNING`，`AUTO_START`，LocalSystem |
+| 版本 | `redis_version:8.12.2`，`PONG` |
+| 配置与数据目录 | `config_file` 为 `/redis/redis-x64-8.12.2/redis.conf`，`config get dir` 为 `/cygdrive/d/laragon/data/redis`，即 `D:\laragon\data\redis` |
+| 开机加载数据 | `redis.log` 在 `18:20:50` 记录 `DB loaded from append only file` 和 `Ready to accept connections` |
+| 持久化（重启前测） | 写 key，`sc stop` 加 `sc start`，读回 `ok` |
+| Laragon | 重启后 `default.ini` 仍是 `Version=redis-x64-8.12.2`，`laragon.cmd` 的 PATH 仍是新目录；`laragon.ini` 被 Laragon 重写成 `[redis] Use=-1` |
 
 ### 7.4 定时任务：清理未完成的购物车
 
@@ -454,7 +736,7 @@ curl -I https://api.example.com/app
 
 ```bash
 cd /www/wwwroot/veomon/apps/storefront
-# 前台没有 .env.template，直接新建（变量见下表）
+cp .env.template .env.production
 chmod 600 .env.production
 ```
 
@@ -465,14 +747,23 @@ NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_<第8步复制>
 NEXT_PUBLIC_BASE_URL=https://shop.example.com
 NEXT_PUBLIC_DEFAULT_REGION=dk
 
+# 服务端使用：数字下载代理等。不填时回退到 NEXT_PUBLIC_MEDUSA_BACKEND_URL。
+MEDUSA_BACKEND_URL=https://api.example.com
+
 # 运行时使用：CMS 保存后触发前台缓存刷新，需与后端 STOREFRONT_REVALIDATE_SECRET 相同
 REVALIDATE_SECRET=<与后端一致>
 
-# 可选支付渠道
+# 可选支付渠道（只填后端已注册的渠道）
 # NEXT_PUBLIC_STRIPE_KEY=
+# NEXT_PUBLIC_MEDUSA_PAYMENTS_PUBLISHABLE_KEY=
 # NEXT_PUBLIC_ADYEN_CLIENT_KEY=
 # NEXT_PUBLIC_ADYEN_ENVIRONMENT=live
 # NEXT_PUBLIC_MAKEPAY_CHECKOUT_ORIGIN=
+# MAKEPAY_CHECKOUT_ORIGIN=
+
+# 可选：商品图放在 S3 兼容存储时，允许 next/image 加载该主机（两个一起填）
+# MEDUSA_CLOUD_S3_HOSTNAME=
+# MEDUSA_CLOUD_S3_PATHNAME=
 ```
 
 注意：
@@ -541,10 +832,10 @@ ADMIN_CORS=https://api.example.com
 AUTH_CORS=https://api.example.com,https://shop.example.com
 ```
 
-改完必须重启后端：
+改完必须重启后端（API 和 worker 都读同一份 `.env`）：
 
 ```bash
-pm2 restart veomon-backend --update-env
+pm2 restart veomon-backend veomon-worker --update-env
 ```
 
 验收清单：
@@ -562,7 +853,14 @@ curl -s https://shop.example.com/ | head                   # 能看到 HTML
 # 进程
 pm2 list
 pm2 logs veomon-backend --lines 50 --nostream
+pm2 logs veomon-worker --lines 50 --nostream
 pm2 logs veomon-storefront --lines 50 --nostream
+
+# 清理任务是否在 worker 里跑过（cron 触发后）
+pm2 logs veomon-worker --lines 200 --nostream | grep cleanup-stale-carts
+
+# 两个后端进程的 worker 模式
+pm2 env <id> | grep MEDUSA_WORKER_MODE   # id 见 pm2 list
 ```
 
 浏览器再走一遍：`https://shop.example.com` 切换国家/区域 → 加购 → 进入结算 → 用测试支付方式下单；`https://api.example.com/app` 登录后台能看到该订单。
@@ -602,8 +900,12 @@ pnpm --filter "@dtc/backend..." -r build
 # 4. 数据库迁移（有新模块/模型时必须执行）
 cd apps/backend && NODE_ENV=production pnpm exec medusa db:migrate && cd ../..
 
-# 5. 重启后端
+# 4.1 把 .env 同步到构建目录（启动目录是 .medusa/server）
+cd apps/backend && cp .env .medusa/server/.env.production && cd ../..
+
+# 5. 重启后端（API 和 worker 都要）
 pm2 reload veomon-backend --update-env
+pm2 reload veomon-worker --update-env
 
 # 6. 如果前台有改动（或改了 NEXT_PUBLIC_* / 域名）
 cd apps/storefront && pnpm build && cd ../..
@@ -628,9 +930,11 @@ pm2 save
 # 1. 数据库
 pg_dump -h 127.0.0.1 -U veomon -Fc veomon > /www/backup/veomon-$(date +%F).dump
 
-# 2. 上传文件（本地存储）
+# 2. 上传文件（仅 DIGITAL_DOWNLOADS_STORAGE_PROVIDER=local）
 tar -czf /www/backup/veomon-static-$(date +%F).tar.gz \
   -C /www/wwwroot/veomon/apps/backend static
+#    用 S3/R2 时跳过这条：对象在桶里，要在桶上开启版本控制/保留策略，
+#    并按 Cloudflare 的备份方式另行备份。
 
 # 3. 环境变量与加密密钥（离线保存，泄露即等于凭据泄露）
 #    /www/wwwroot/veomon/apps/backend/.env
@@ -649,6 +953,10 @@ tar -czf /www/backup/veomon-static-$(date +%F).tar.gz \
 
 | 现象 | 原因与处理 |
 | --- | --- |
+| 日志报 `Could not find index.html in the admin build directory` | 启动目录不对：`medusa start` 必须在 `apps/backend/.medusa/server` 里跑，见第 6、7 节；确认 `public/admin/index.html` 存在。 |
+| 日志报 `Digital downloads storage namespace is missing or changed` | 本地根目录用了相对路径，或切换/修改了 S3/R2 的 endpoint、bucket、prefix。先恢复原来的存储配置；确认要迁移时按第 5.1 节处理，不要在已有资产时直接改。 |
+| 后台数字下载上传被浏览器拦截，报 CORS | R2 bucket 的 CORS 没允许 Admin 域名。按第 5.1 节添加 `PUT` 和 `content-type`、`if-none-match`、`x-amz-checksum-sha256` 头，并暴露 `ETag`。 |
+| R2/S3 上传返回 403 或 `InvalidAccessKeyId` | Access Key、Secret、Account ID 或 endpoint 写错；确认 R2 API token 有该 bucket 的 Object Read & Write 权限。 |
 | 502 Bad Gateway | 进程没起来或端口不对：`pm2 list`、`pm2 logs veomon-backend --lines 200`、`ss -lntp \| grep 9000`。常见是构建失败或 `.env` 里 `DATABASE_URL` 连不上。 |
 | 后端起不来，日志提示数据库连接错误 | 检查 PostgreSQL 是否运行、账号密码/库名、`pg_hba.conf` 是否允许 `127.0.0.1`；可在 `apps/backend` 用 `NODE_ENV=production pnpm exec medusa db:migrate` 复现。 |
 | `https://api.example.com/app` 404 或白屏 | Admin 没构建：重新执行 `pnpm --filter "@dtc/backend..." -r build`；确认 `apps/backend/.medusa/server/public/admin/index.html` 存在；Nginx 不要对 `/app` 做 rewrite。 |
@@ -659,11 +967,15 @@ tar -czf /www/backup/veomon-static-$(date +%F).tar.gz \
 | 上传商品图片 413 | Nginx `client_max_body_size` 太小，加到 `100m` 并 reload。 |
 | 图片 404 | 上传文件在 `apps/backend/static/`，确认 PM2 的 `cwd` 是 `apps/backend`（路径 `baseDir/static`）；确认备份/迁移时该目录一起搬了。 |
 | CMS 保存后前台不更新 | 后端 `STOREFRONT_URL`、`STOREFRONT_REVALIDATE_SECRET` 与前台 `REVALIDATE_SECRET` 不一致，或前台域名不可达。 |
-| 启动日志 “redisUrl not found. A fake redis instance will be used.” | 正常。当前配置未注册 Redis 模块，无需处理。 |
+| 启动日志 “redisUrl not found. A fake redis instance will be used.” | 生产环境说明 `REDIS_URL` 没生效：`.env` 为空、值写错、或 Redis 没运行（`redis-cli ping`）。不修的话 worker 收不到 API 的事件，定时任务也不按预期执行。 |
+| 定时任务没执行 / 邮件发两份 | worker 没起，或两个进程都是 `shared`：`pm2 list` 应有 `veomon-backend` 和 `veomon-worker`；用 `pm2 env <id> \| grep MEDUSA_WORKER_MODE` 确认分别是 `server` 和 `worker`。 |
+| worker 日志里定时任务提前结束 | 在 worker 进程里看；`medusa exec` 手动跑会强制 `server` 模式，跟 cron 行为不同。 |
 | `Unsupported engine` / Node 版本报错 | 服务器 Node 低于 22.23.4，换版本并把 `node` 指向新路径（PM2 用其 `interpreter` 启动，需重启 PM2 守护进程：`pm2 update`）。 |
 | PM2 显示 `errored` 且没日志 | `script` 路径或 `cwd` 写错；用 `pm2 describe <name>` 检查 `script path` / `exec cwd`；也可临时改用 `cwd` + `script: "pnpm", args: "start"` 验证。 |
 | 构建时被 killed（OOM） | 加 swap 或 `NODE_OPTIONS=--max-old-space-size=4096`；也可分开构建：先 `pnpm --filter medusa-admin-media build`、`pnpm --filter medusa-plugin-blog build`、`pnpm --filter medusa-plugin-cms build`，最后 `pnpm --filter @dtc/backend build`。 |
 | 订阅者/定时任务重复执行 | 用了 PM2 cluster 或多实例；改回 `instances: 1, exec_mode: "fork"`。 |
+| Windows 上 Redis 服务起不来，日志 `can't open config file '/redis/.../D:\...\redis.conf'` | NSSM 的 `AppParameters` 写了绝对路径，被 MSYS2 改写。改成相对路径 `redis.conf`，并确认 `AppDirectory` 指向 `D:\laragon\bin\redis\redis-x64-8.12.2`（第 7.3 节）。 |
+| `sc stop Redis` 卡住，或 `nssm restart` 报 `SERVICE_STOP_PENDING` | MSYS2 版 Redis 响应停止较慢。设 `AppStopMethodConsole 5000`，并用 `sc stop` / `sc start`，等约 5 秒（第 7.3 节）。 |
 
 日志位置：
 
@@ -698,8 +1010,9 @@ cd apps/backend && NODE_ENV=production pnpm exec medusa user -e admin@example.co
 # 进程
 pm2 start ecosystem.config.js
 pm2 reload ecosystem.config.js --update-env
-pm2 restart veomon-backend --update-env
+pm2 restart veomon-backend veomon-worker --update-env
 pm2 save
+pm2 list
 pm2 list
 
 # 健康检查
