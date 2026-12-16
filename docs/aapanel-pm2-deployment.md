@@ -14,7 +14,7 @@
 
 - 包管理器由 `package.json` 的 `packageManager` 固定为 **pnpm 10.33.2**，不要用 npm/yarn，也不要产生第二个 lockfile。
 - 后端是 monorepo 的一部分，`medusa-plugin-blog` / `medusa-plugin-cms` / `medusa-admin-media` 必须先构建，后端才能加载它们，因此**在仓库根目录用 `pnpm run build`**，不要只构建 `apps/backend`。
-- 后端进程的工作目录必须是 `apps/backend`：`.env` 由 `medusa-config.ts` 里的 `loadEnv(..., process.cwd())` 读取，本地文件存储（商品图片等）也基于该目录下的 `static/`。
+- 生产环境的两个后端进程都以 `apps/backend/.medusa/server` 为工作目录（见第 7 节）。`.env` 由 `medusa-config.ts` 的 `loadEnv(..., process.cwd())` 读取，所以部署后必须把 `apps/backend/.env` 复制成 `.medusa/server/.env.production`。本地文件存储基于 `process.cwd()/static`，也就是 `.medusa/server/static`；构建不会复制它，每次构建后都要从 `apps/backend/static/` 同步（见第 6 节）。
 - 前台的 `NEXT_PUBLIC_*` 变量在 **构建时内联**，值必须是最终的公网 HTTPS 地址；改域名后必须重新构建前台。
 - 生产环境用 HTTPS。前台 Cookie 在 `NODE_ENV=production` 时是 `secure` 的，纯 HTTP 会导致登录状态无法保存。
 
@@ -73,7 +73,7 @@ timedatectl
 
 ```bash
 # aaPanel 的 Node 一般装在这里，按实际版本号替换
-export PATH=/www/server/nodejs/v22.22.0/bin:$PATH
+export PATH=/www/server/nodejs/v22.23.4/bin:$PATH
 node -v      # 必须 >= v22.23.4
 which node
 ```
@@ -122,7 +122,7 @@ cd veomon
 安装依赖（保留 lockfile，不要删）：
 
 ```bash
-export PATH=/www/server/nodejs/v22.22.0/bin:$PATH
+export PATH=/www/server/nodejs/v22.23.4/bin:$PATH
 cd /www/wwwroot/veomon
 pnpm install --frozen-lockfile
 ```
@@ -229,6 +229,22 @@ MAKEPAY_ENCRYPTION_KEY=<base64(32字节)>
 MEDUSA_ADMIN_PATH=/app
 
 # ---------- 数字下载（受保护文件） ----------
+# 加密存库的许可码（license key）和激活指纹。必须是恰好 64 个十六进制字符
+# （32 字节），用 openssl rand -hex 32 生成，生成后长期保存。
+# 不填：插件自检为未就绪（encryption_key_missing），许可码功能不可用。
+# 已有许可码后再修改：进程会报 rotation is blocked 并拒绝启动，需先做迁移。
+DIGITAL_DOWNLOADS_ENCRYPTION_KEY=<64 位十六进制>
+# 给下载令牌、访问会话和通知去重键签名，至少 32 字节，必须与上面不同。
+# 不填：插件自检为未就绪（token_secret_missing），数字下载整体不可用。
+# 已有令牌、上传或审计记录后再修改：进程会报 rotation is blocked 并拒绝启动。
+DIGITAL_DOWNLOADS_TOKEN_SECRET=<随机长字符串>
+# 本地文件下载 URL 的签名密钥，至少 32 字节。留空时回退到 TOKEN_SECRET；
+# 两者都空时本地存储未就绪（local_signing_secret_missing），无法签名下载链接。
+# 已有文件后再修改，之前发出的签名链接会失效。
+DIGITAL_DOWNLOADS_LOCAL_SIGNING_SECRET=<随机长字符串>
+# 可选：给顾客 IP / User-Agent 哈希加固定盐。留空时每个进程随机生成，
+# 进程重启后同一 IP 的哈希会变，跨重启的审计记录对不上；不影响下载。
+DIGITAL_DOWNLOADS_PRIVACY_SALT=
 # 必须写**绝对路径**。生产进程从 .medusa/server 启动，相对路径会解析到
 # .medusa/server/uploads/...，与开发时的目录不同，插件会以「storage namespace
 # is missing or changed」拒绝启动。
@@ -262,12 +278,14 @@ DB_NAME=veomon
 - `REDIS_URL` 配了值，`medusa-config.ts` 就会把事件总线、缓存、工作流引擎换成 Redis 版；不配则用进程内存版（仅适合开发）。启动日志里 “redisUrl not found. A fake redis instance will be used.” 说明 Redis 没生效，生产环境不要出现这句。
 - `MEDUSA_WORKER_MODE` 由 PM2 的 `env` 传入时优先于 `.env` 里的同名变量，因此两个进程可以共用一个 `.env`。
 - 忘记密码限流是**进程内固定窗口**：同一邮箱 15 分钟 3 次、12 小时 6 次；同一 IP 15 分钟 10 次、12 小时 30 次。超限仍返回 201 且不发信，前台提示不变。限流值写在 `apps/backend/src/lib/password-reset-rate-limit.ts`，改完要重启后端。多实例部署时每个进程各算各的；要跨实例统一，需要把计数换成共享存储（Redis）。
-- `JWT_SECRET` / `COOKIE_SECRET` / `PAYPAL_ENCRYPTION_KEY` / `MAKEPAY_ENCRYPTION_KEY` **必须备份**。换掉 `*_ENCRYPTION_KEY` 等于丢失已保存的支付凭据，只能重新在后台连接。
+- `JWT_SECRET` / `COOKIE_SECRET` / `PAYPAL_ENCRYPTION_KEY` / `MAKEPAY_ENCRYPTION_KEY` / `DIGITAL_DOWNLOADS_ENCRYPTION_KEY` / `DIGITAL_DOWNLOADS_TOKEN_SECRET` / `DIGITAL_DOWNLOADS_LOCAL_SIGNING_SECRET` **必须备份**。换掉支付相关的 `*_ENCRYPTION_KEY` 等于丢失已保存的支付凭据，只能重新在后台连接；换掉数字下载的三个密钥会让已存的许可码无法解密，或让插件拒绝启动。
 - 生成随机值：
 
 ```bash
 openssl rand -base64 32     # JWT_SECRET / COOKIE_SECRET / MAKEPAY_ENCRYPTION_KEY
+                            # DIGITAL_DOWNLOADS_TOKEN_SECRET / DIGITAL_DOWNLOADS_LOCAL_SIGNING_SECRET
 openssl rand -hex 32        # STOREFRONT_REVALIDATE_SECRET / PAYPAL_ENCRYPTION_KEY
+                            # DIGITAL_DOWNLOADS_ENCRYPTION_KEY / DIGITAL_DOWNLOADS_PRIVACY_SALT
 ```
 
 - 文件权限收紧：
@@ -356,7 +374,7 @@ pm2 reload veomon-worker --update-env
 构建顺序很重要：先构建工作区里的插件包，再构建后端（`pnpm -r` 会按依赖拓扑排序），最后构建 Admin。
 
 ```bash
-export PATH=/www/server/nodejs/v22.22.0/bin:$PATH
+export PATH=/www/server/nodejs/v22.23.4/bin:$PATH
 cd /www/wwwroot/veomon
 
 # 只构建后端及它依赖的工作区包（跳过前台，前台稍后单独构建）
@@ -368,6 +386,7 @@ pnpm --filter "@dtc/backend..." -r build
 - `apps/backend/.medusa/server`：后端编译产物（含 `src/`、`public/admin`、`medusa-config.js`）
 - `apps/backend/.medusa/server/email_templates`：由 `scripts/copy-email-templates.mjs` 复制，保证只发布构建目录时邮件模板也能找到
 - Admin 面板：`apps/backend/.medusa/server/public/admin`，访问路径 `/app`
+- `apps/backend/.medusa/server/static`：运行时本地文件存储目录（商品图、CMS/Blog 媒体）。构建不生成它，需要从 `apps/backend/static` 同步（见下）
 
 构建完成后，把 `.env` 复制进构建目录（`medusa start` 从 `.medusa/server` 启动，读的是该目录下的 `.env` / `.env.production`）：
 
@@ -376,6 +395,16 @@ cd /www/wwwroot/veomon/apps/backend
 cp .env .medusa/server/.env.production
 chmod 600 .medusa/server/.env.production
 ```
+
+本地文件存储读的是 `process.cwd()/static`，进程 cwd 是 `.medusa/server`，所以还要把 `static/` 搬进构建目录。首次部署和每次构建后都要做；`rsync --delete` 让目标与源目录保持一致：
+
+```bash
+cd /www/wwwroot/veomon/apps/backend
+mkdir -p .medusa/server/static
+rsync -a --delete static/ .medusa/server/static/
+```
+
+没有 `rsync` 时用 `cp -a static/. .medusa/server/static/`，但它不会删除目标目录里多余的文件。种子商品图在 `static/accessories/`，漏掉这一步会让这些图片在生产环境 404。
 
 内存不足时（构建被 OOM kill）：
 
@@ -414,6 +443,8 @@ NODE_ENV=production pnpm exec medusa exec ./src/scripts/seed-blog.ts
 在仓库根目录创建 `ecosystem.config.js`。两个进程共用同一份构建产物和同一个 `.env`，只有 `MEDUSA_WORKER_MODE` 不同。
 
 > 两个进程的 `cwd` 都必须是 **`apps/backend/.medusa/server`**，不是 `apps/backend`。Medusa 2 的 `medusa start` 只从构建目录里找 Admin 的 `index.html`；从 `apps/backend` 启动会报 `Could not find index.html in the admin build directory` 并退出。`script` 因此写成相对构建目录的 `../../node_modules/@medusajs/cli/cli.js`。
+>
+> cwd 同时决定本地文件存储的位置：上传会写到 `.medusa/server/static`，并由 `/static/...` 提供访问，所以第 6 节的 `static/` 同步步骤不能省。
 
 ```js
 // /www/wwwroot/veomon/ecosystem.config.js
@@ -775,7 +806,7 @@ REVALIDATE_SECRET=<与后端一致>
 构建：
 
 ```bash
-export PATH=/www/server/nodejs/v22.22.0/bin:$PATH
+export PATH=/www/server/nodejs/v22.23.4/bin:$PATH
 cd /www/wwwroot/veomon/apps/storefront
 pnpm build
 ```
@@ -876,7 +907,29 @@ Admin 面板（`https://api.example.com/app`）里还需要完成：
 3. **Settings → PayPal**：填写 PayPal 凭证（加密存库）。webhook 地址使用 `MEDUSA_BACKEND_URL`，必须为公网 HTTPS。
 4. **Settings → MakePay**：连接商户账号（OAuth）。回调与 webhook 依赖 `MAKEPAY_BACKEND_URL`（HTTPS）。
 5. **Settings → Mailer**：确认 SMTP 连通，并为需要的事件（下单、发货、退款等）启用 ACTIVE 的模板映射——插件只有在存在激活映射时才会发信。
-6. **CMS / Blog**：媒体库上传的图片保存在后端本地 `apps/backend/static/`，通过 `https://api.example.com/static/...` 访问，注意纳入备份，且不要在该目录上做 Nginx 拒绝规则。
+6. **CMS / Blog**：媒体库上传的图片保存在进程 cwd 下的 `static/`，即 `.medusa/server/static/`，通过 `https://api.example.com/static/...` 访问。构建前就放在 `apps/backend/static/` 的图片要先同步过去（第 6 节）。该目录要纳入备份，且不要对它做 Nginx 拒绝规则。
+
+### 12.1 自助删除账户（Account deletion）
+
+顾客在门店“账户 → Privacy → Delete my account”发起删除。后端发一封带一次性链接的邮件，顾客打开链接并确认后，工作流立即删除数据，不需要商家操作。完整规则见 [account-deletion.md](account-deletion.md)。
+
+上线前确认四件事：
+
+1. **数据表**：`NODE_ENV=production pnpm exec medusa db:migrate` 会创建 `erasure_request` 表。没有这张表时，顾客点删除会直接报错。升级后端时按第 13 节跑迁移。
+2. **SMTP 可用**：确认邮件用 `MAILER_SMTP_*` 直发，不走 Mailer 插件的事件映射，所以后台 Mailer 里没有对应模板也能发出。SMTP 没配或发信失败时，请求仍会保存（接口返回 202、`email_sent: false`），日志写一条 `[account-erasure]` 警告，顾客收不到链接。
+3. **门店地址**：`STOREFRONT_URL` 必须是合法的公网 HTTPS 地址，链接由它拼成。缺失或不是合法地址时接口直接报错，不会发出坏链接。
+4. **后台页面**：登录 Admin，左侧菜单 **Account deletions**（`/app/erasure-requests`）。页面只读，列出顾客 id、请求 id、状态（`pending` / `completed` / `expired`）、请求时间和完成时间，标题旁显示待处理数量。
+
+日常跟进：
+
+- **`pending`**：顾客还没点邮件里的链接（链接 30 分钟有效），或工作流在中途失败。先看日志里有没有 `[account-erasure]` 开头的行和具体错误；常见原因是数据库表/列变化或连接问题。原因修好后，让顾客在 30 分钟内用同一链接再确认一次即可，重跑是安全的。链接过期后只能让顾客重新发起。
+- **`completed`**：无需处理。订单保留为销售记录，只把姓名、地址、电话等换成占位值；记录本身留作审计，不要手动删除。
+- **管理员与顾客同邮箱**：工作流会保留登录身份（否则管理员会被锁在后台外），并写警告 `[account-erasure] Skipped deleting an auth identity...`。看到这条日志要人工处理这个账号。
+- **支付账户持有者**：只从顾客的 `account_holders` 关系读取。关系里没有的持有者、或删除失败的持有者不会被处理，日志会有 `[account-erasure] One saved payment account could not be removed...`，需要到支付模块人工核对。
+- **`expired`**：旧链接被新请求替换或顾客打开过过期链接。系统不会自动清理这些行，按自己的审计要求处理。
+- **订单不删除**：工作流不按时间清理订单，具体保留年限由商家的会计义务决定，到期后由商家自行处理。
+
+验证：用一个测试顾客走一遍删除，确认收到邮件、后台出现 `pending`，打开链接后变成 `completed`；或看日志中没有 `[account-erasure]` 警告。
 
 > 前台 CMS 保存后需要刷新缓存：后端 `STOREFRONT_URL` + `STOREFRONT_REVALIDATE_SECRET` 与前台 `REVALIDATE_SECRET` 必须一致，否则保存后前台内容不更新。
 
@@ -885,7 +938,7 @@ Admin 面板（`https://api.example.com/app`）里还需要完成：
 ## 13. 日常更新发布流程
 
 ```bash
-export PATH=/www/server/nodejs/v22.22.0/bin:$PATH
+export PATH=/www/server/nodejs/v22.23.4/bin:$PATH
 cd /www/wwwroot/veomon
 
 # 1. 备份数据库（见第 14 节，务必先做）
@@ -896,6 +949,9 @@ pnpm install --frozen-lockfile
 
 # 3. 构建（后端 + 工作区插件）
 pnpm --filter "@dtc/backend..." -r build
+
+# 3.1 把 apps/backend/static 同步到构建目录（构建不会复制它）
+cd apps/backend && mkdir -p .medusa/server/static && rsync -a --delete static/ .medusa/server/static/ && cd ../..
 
 # 4. 数据库迁移（有新模块/模型时必须执行）
 cd apps/backend && NODE_ENV=production pnpm exec medusa db:migrate && cd ../..
@@ -930,11 +986,15 @@ pm2 save
 # 1. 数据库
 pg_dump -h 127.0.0.1 -U veomon -Fc veomon > /www/backup/veomon-$(date +%F).dump
 
-# 2. 上传文件（仅 DIGITAL_DOWNLOADS_STORAGE_PROVIDER=local）
+# 2. 本地文件：商品图与 CMS/Blog 媒体（进程 cwd 下的 static）
 tar -czf /www/backup/veomon-static-$(date +%F).tar.gz \
-  -C /www/wwwroot/veomon/apps/backend static
-#    用 S3/R2 时跳过这条：对象在桶里，要在桶上开启版本控制/保留策略，
-#    并按 Cloudflare 的备份方式另行备份。
+  -C /www/wwwroot/veomon/apps/backend/.medusa/server static
+
+# 2.1 数字下载的本地文件（DIGITAL_DOWNLOADS_LOCAL_ROOT）
+tar -czf /www/backup/veomon-digital-$(date +%F).tar.gz \
+  -C /www/wwwroot/veomon/apps/backend/uploads digital-downloads
+#    用 S3/R2 时跳过 2.1：对象在桶里，要在桶上开启版本控制/保留策略，
+#    并按 Cloudflare 的备份方式另行备份。第 2 条与数字下载的存储选择无关。
 
 # 3. 环境变量与加密密钥（离线保存，泄露即等于凭据泄露）
 #    /www/wwwroot/veomon/apps/backend/.env
@@ -943,7 +1003,7 @@ tar -czf /www/backup/veomon-static-$(date +%F).tar.gz \
 # 4. 代码与构建产物（可选，代码在 Git 里）
 ```
 
-可用 aaPanel 的 **Cron** 任务每天执行第 1、2 条，并把 `/www/backup` 同步到异地（面板的 S3/Google Drive 备份插件）。
+可用 aaPanel 的 **Cron** 任务每天执行第 1、2、2.1 条，并把 `/www/backup` 同步到异地（面板的 S3/Google Drive 备份插件）。
 
 特别提醒：`MAKEPAY_ENCRYPTION_KEY`、`PAYPAL_ENCRYPTION_KEY`、`JWT_SECRET`、`COOKIE_SECRET` 丢失会导致已保存的支付凭据无法解密或所有登录态失效。数据库备份必须和这些密钥一起才能完整恢复。
 
@@ -965,7 +1025,7 @@ tar -czf /www/backup/veomon-static-$(date +%F).tar.gz \
 | 浏览器报 CORS 错误 | `STORE_CORS` / `AUTH_CORS` 未包含前台域名（注意协议、端口、无结尾斜杠），改完 `pm2 restart veomon-backend --update-env`。 |
 | 登录后刷新就掉登录态 | 必须走 HTTPS；同时确认 Nginx 传了 `X-Forwarded-Proto`。生产 Cookie 带 `secure`。 |
 | 上传商品图片 413 | Nginx `client_max_body_size` 太小，加到 `100m` 并 reload。 |
-| 图片 404 | 上传文件在 `apps/backend/static/`，确认 PM2 的 `cwd` 是 `apps/backend`（路径 `baseDir/static`）；确认备份/迁移时该目录一起搬了。 |
+| 图片 404 | 文件在进程 cwd 下的 `static/`，即 `.medusa/server/static`。确认第 6 节的同步步骤执行过（`apps/backend/static` 的内容已复制过去），并确认 PM2 的 `cwd` 是 `.medusa/server`；备份/迁移时该目录要一起搬。 |
 | CMS 保存后前台不更新 | 后端 `STOREFRONT_URL`、`STOREFRONT_REVALIDATE_SECRET` 与前台 `REVALIDATE_SECRET` 不一致，或前台域名不可达。 |
 | 启动日志 “redisUrl not found. A fake redis instance will be used.” | 生产环境说明 `REDIS_URL` 没生效：`.env` 为空、值写错、或 Redis 没运行（`redis-cli ping`）。不修的话 worker 收不到 API 的事件，定时任务也不按预期执行。 |
 | 定时任务没执行 / 邮件发两份 | worker 没起，或两个进程都是 `shared`：`pm2 list` 应有 `veomon-backend` 和 `veomon-worker`；用 `pm2 env <id> \| grep MEDUSA_WORKER_MODE` 确认分别是 `server` 和 `worker`。 |
