@@ -156,6 +156,7 @@ export const privacyPage: ContentPageCopy = {
       heading: "Your rights",
       body: [
         "You can ask for a copy of your data, have it corrected or deleted, object to certain uses, or request that we transfer it. Write to us and we will respond within 30 days.",
+        "If you have an account, you can delete it yourself at any time: sign in and open Account, then Privacy, then Delete my account. We email you a one-time link and delete your data when you open it. Orders and invoices stay without your personal details, because accounting law requires us to keep them.",
         "If you believe your data has been handled incorrectly you can complain to your local data protection authority.",
       ],
     },
