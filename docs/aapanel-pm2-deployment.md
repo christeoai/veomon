@@ -165,7 +165,7 @@ cd /www/wwwroot/veomon/apps/backend
 cp .env.template .env
 ```
 
-编辑 `.env`，把示例值换成生产值。`NODE_ENV=production` 时 Medusa 会先读 `.env.production` 再读 `.env`，本项目只需要维护 `.env` 即可。
+编辑 `.env`，把示例值换成生产值。`NODE_ENV=production` 时 Medusa 会先读 `.env.production` 再读 `.env`。本项目只维护 `apps/backend/.env`，但 `medusa start` 从 `.medusa/server` 启动，所以每次构建后要把它复制成 `.medusa/server/.env.production`（见第 6 节）。
 
 ```dotenv
 # ---------- 数据库 ----------
@@ -972,7 +972,7 @@ pm2 save
 
 补充：
 
-- 只有改了后端代码才需要 `db:migrate`；只改前台样式则跳过第 4 步。
+- 只有新增了迁移（新模块、新模型或升级 Medusa）才需要 `db:migrate`；重复执行是安全的。只改前台样式则跳过第 4 步。
 - 改动了 `.env` 里的运行期变量后，必须 `pm2 reload <name> --update-env` 才会生效。
 - 回滚：`git checkout <上一个 tag/commit>` → `pnpm install --frozen-lockfile` → 重新构建 → 重启。数据库迁移不会自动回滚，重大变更前先备份。
 
@@ -1072,7 +1072,6 @@ pm2 start ecosystem.config.js
 pm2 reload ecosystem.config.js --update-env
 pm2 restart veomon-backend veomon-worker --update-env
 pm2 save
-pm2 list
 pm2 list
 
 # 健康检查
