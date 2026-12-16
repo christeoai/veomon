@@ -16,6 +16,7 @@
 - 后端是 monorepo 的一部分，`medusa-plugin-blog` / `medusa-plugin-cms` / `medusa-admin-media` 必须先构建，后端才能加载它们，因此**在仓库根目录用 `pnpm run build`**，不要只构建 `apps/backend`。
 - 生产环境的两个后端进程都以 `apps/backend/.medusa/server` 为工作目录（见第 7 节）。`.env` 由 `medusa-config.ts` 的 `loadEnv(..., process.cwd())` 读取，所以部署后必须把 `apps/backend/.env` 复制成 `.medusa/server/.env.production`。本地文件存储基于 `process.cwd()/static`，也就是 `.medusa/server/static`；构建不会复制它，每次构建后都要从 `apps/backend/static/` 同步（见第 6 节）。
 - 前台的 `NEXT_PUBLIC_*` 变量在 **构建时内联**，值必须是最终的公网 HTTPS 地址；改域名后必须重新构建前台。
+- PostgreSQL 和 Redis 既可以装在本机，也可以使用远程数据库和单独一台服务器的远程 Redis，只需要配置 `DATABASE_URL` 和 `REDIS_URL`（见第 4、5 节）。使用远程服务时注意 SSL、密码和防火墙白名单；改完连接串后同步 `.medusa/server/.env.production` 并重载两个后端进程。
 - 生产环境用 HTTPS。前台 Cookie 在 `NODE_ENV=production` 时是 `secure` 的，纯 HTTP 会导致登录状态无法保存。
 
 ---
@@ -31,9 +32,9 @@
 
 后台进程：PM2: veomon-worker（127.0.0.1:9001，只开 /health）—— 定时任务、订阅者、长时间工作流
 
-两个 Medusa 进程共用：
-  127.0.0.1:5432 PostgreSQL
-  127.0.0.1:6379 Redis（事件、工作流状态、缓存）
+两个 Medusa 进程共用（本机或远程均可）：
+  <数据库主机>:5432 PostgreSQL（支持远程库 + SSL）
+  <Redis主机>:6379 Redis（单独一台服务器；事件、工作流状态、缓存、后台会话）
 ```
 
 生产环境跑**两个** Medusa 进程，来自同一份构建产物：
@@ -54,8 +55,8 @@
 ## 1. 服务器与面板准备
 
 1. 安装 aaPanel，登录面板。
-2. App Store 安装：**Nginx**（1.24+）、**PostgreSQL Manager**（15 或 16）、**Node.js Version Manager**。
-3. 防火墙只放行 `80`、`443`（以及面板端口和你自己的 SSH 端口）。`9000`、`8000`、`9001`、`5432`、`6379` **不要**对公网开放；它们都只监听 `127.0.0.1`。
+2. App Store 安装：**Nginx**（1.24+）、**Node.js Version Manager**。使用远程 PostgreSQL / Redis 时不需要安装 **PostgreSQL Manager** 和 Redis 管理器；只有把数据库或 Redis 装在本机时才安装它们（PostgreSQL 15/16，Redis >= 6.2）。
+3. 应用服务器防火墙只放行 `80`、`443`（以及面板端口和你自己的 SSH 端口）。`9000`、`8000`、`9001`、`5432`、`6379` **不要**对公网开放。数据库或 Redis 在本机时只监听 `127.0.0.1`；在远程时，应用服务器需要能访问远程数据库的 `5432` 和远程 Redis 的 `6379` 出站端口，并在远程服务的防火墙/安全组里只放行应用服务器的 IP（见第 4 节）。
 
 ```bash
 # 时区（可选，但影响订单时间与定时任务）
@@ -131,30 +132,100 @@ pnpm install --frozen-lockfile
 
 ---
 
-## 4. 创建 PostgreSQL 数据库
+## 4. 准备 PostgreSQL 和 Redis（支持远程）
 
-在 aaPanel 的 **Databases → PostgreSQL** 中新建：
+PostgreSQL 和 Redis 都可以放在远程，也可以装在本机；项目只读取 `.env` 里的 `DATABASE_URL` 和 `REDIS_URL`，不需要改代码。下面以「远程 PostgreSQL + 单独一台服务器的远程 Redis」为例；如果装在本机，把主机换成 `127.0.0.1` 即可。
+
+### 4.1 远程 PostgreSQL（支持 SSL）
+
+要求：
+
+- PostgreSQL **15+**，应用服务器能通过 TCP 访问数据库端口（默认 `5432`）。
+- 数据库账号是该库的 owner，或对库内 `public` schema 有 CREATE/ALTER 权限；`medusa db:migrate` 要建表和改表。
+- 服务商若提供连接池（PgBouncer 等），使用 **Session 模式** 或直连端口，不要用 Transaction 模式。
+- 数据库与服务器尽量在同一区域，减少每次请求的延迟。
+
+在服务商控制台创建数据库和账号（云数据库、另一台服务器均可）：
 
 - 数据库名：`veomon`
 - 用户名：`veomon`
 - 密码：强随机密码
-- 访问权限：`localhost`
+- 访问权限：只允许应用服务器访问
 
-记下连接串（密码中含特殊字符时要做 URL 编码）：
-
-```
-postgres://veomon:<密码>@127.0.0.1:5432/veomon
-```
-
-也可以手写：
+如果在自建 PostgreSQL 上手动创建：
 
 ```bash
 sudo -u postgres psql -c "CREATE DATABASE veomon;"
 sudo -u postgres psql -c "CREATE USER veomon WITH ENCRYPTED PASSWORD '<密码>';"
-sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE veomon TO veomon;"
+sudo -u postgres psql -c "ALTER DATABASE veomon OWNER TO veomon;"
 ```
 
-> 数据库不要放在公网可达的地址上；如果使用云数据库，请在安全组里只放行本机 IP。
+连接串（密码含 `@ : / # ? %` 等特殊字符时，必须做 URL 编码）：
+
+```text
+postgres://veomon:<URL编码后的密码>@<数据库主机>:5432/veomon?sslmode=require
+```
+
+- `sslmode=require`：加密连接，不校验证书；大多数云数据库用这一项。要求校验证书时改用服务商提供的 CA 文件：`?sslmode=verify-full&sslrootcert=/path/to/ca.pem`，并把 CA 文件放到应用服务器上。
+- 服务商若明确要求其他 SSL 参数，按其连接串为准。
+
+**防火墙/安全组白名单**：只放行应用服务器的出口 IP（同一 VPC 内可用内网 IP）访问数据库的 `5432` 端口，不要开放 `0.0.0.0/0`。应用服务器没有固定公网 IP 时，先绑定固定 IP 或 NAT 网关。自建 PostgreSQL 还要把 `listen_addresses` 设为可被应用服务器访问的地址，并在 `pg_hba.conf` 中允许应用服务器 IP 的 `hostssl` 连接。
+
+在应用服务器上验证（需要 `postgresql-client`，Ubuntu/Debian 可 `apt install postgresql-client`）：
+
+```bash
+psql "postgres://veomon:<URL编码后的密码>@<数据库主机>:5432/veomon?sslmode=require" -c "select version()"
+```
+
+应返回 PostgreSQL 15+ 的版本行；连接超时或报 `no pg_hba.conf entry` / `SSL required` 时，按第 15 节排查。
+
+> 如果使用本机 PostgreSQL：在 aaPanel 的 **Databases → PostgreSQL** 新建 `veomon` 库和同名用户，访问权限选 `localhost`，连接串写成 `postgres://veomon:<密码>@127.0.0.1:5432/veomon`。
+
+### 4.2 单独一台服务器部署 Redis
+
+Redis 可以放在单独一台服务器，供 API 进程、worker 和后台会话共享。要求：
+
+- Redis **>= 6.2**（Medusa 后台会话会发 `HELLO 3`，低于 6.2 会报错）。
+- 与应用服务器同区域、低延迟；只允许应用服务器访问 `6379`，不要对公网开放。
+- 必须设置密码；开启持久化（`appendonly yes`）和开机自启。
+
+在 Redis 服务器上安装并编辑 `/etc/redis/redis.conf`（Ubuntu/Debian 示例，系统源版本需 >= 6.2）：
+
+```bash
+apt install redis-server
+```
+
+```conf
+bind <Redis服务器内网IP> 127.0.0.1
+protected-mode yes
+port 6379
+requirepass <强密码>
+appendonly yes
+```
+
+> 如果 Redis 服务器只有公网地址，或应用服务器与 Redis 之间需要跨公网连接，请启用 TLS（`tls-port` 与证书），并在连接串中使用 `rediss://`；更推荐把两台服务器放进同一内网/VPC 或通过 VPN 连接。
+
+启动并设置开机自启：
+
+```bash
+systemctl enable --now redis-server
+systemctl status redis-server
+```
+
+**防火墙/安全组白名单**：只放行应用服务器的 IP 访问 Redis 服务器的 `6379` 端口（或 TLS 端口），不要开放 `0.0.0.0/0`。
+
+在应用服务器上验证：
+
+```bash
+redis-cli -h <Redis主机> -a '<密码>' ping          # 应返回 PONG
+redis-cli -h <Redis主机> -a '<密码>' info server | grep redis_version   # 必须 >= 6.2
+```
+
+连接串（密码同样要做 URL 编码；启用 TLS 时把 `redis://` 改成 `rediss://`）：
+
+```text
+redis://:<URL编码后的密码>@<Redis主机>:6379/0
+```
 
 ---
 
@@ -169,7 +240,9 @@ cp .env.template .env
 
 ```dotenv
 # ---------- 数据库 ----------
-DATABASE_URL=postgres://veomon:<密码>@127.0.0.1:5432/veomon
+# 远程 PostgreSQL：只对应用服务器 IP 开放 5432，生产强制 SSL。
+# 本机 PostgreSQL 时可改回 127.0.0.1:5432，并去掉 sslmode。
+DATABASE_URL=postgres://veomon:<URL编码后的密码>@<数据库主机>:5432/veomon?sslmode=require
 
 # ---------- CORS 与安全 ----------
 # 前台域名（用于顾客侧接口）
@@ -254,8 +327,10 @@ DIGITAL_DOWNLOADS_STORAGE_PROVIDER=local
 
 # ---------- Redis ----------
 # 生产必需：API 进程与 worker 进程靠它共享事件、工作流状态和缓存。
-# 只监听本机，不要对公网开放。留空会退回进程内内存实现，两个进程就各看各的。
-REDIS_URL=redis://127.0.0.1:6379
+# 远程 Redis（单独一台服务器）必须设密码，只允许应用服务器 IP 访问 6379；
+# 跨公网时启用 TLS 并改用 rediss://。本机 Redis 可用 redis://127.0.0.1:6379。
+# 留空会退回进程内内存实现，两个进程就各看各的。
+REDIS_URL=redis://:<URL编码后的密码>@<Redis主机>:6379/0
 
 # ---------- 进程模式 ----------
 # 这个值由第 7 节的 PM2 env 传入，每个进程不同，所以这里留空或注释掉。
@@ -276,6 +351,7 @@ DB_NAME=veomon
 说明：
 
 - `REDIS_URL` 配了值，`medusa-config.ts` 就会把事件总线、缓存、工作流引擎换成 Redis 版；不配则用进程内存版（仅适合开发）。启动日志里 “redisUrl not found. A fake redis instance will be used.” 说明 Redis 没生效，生产环境不要出现这句。
+- `DATABASE_URL` / `REDIS_URL` 改动后，必须把 `.env` 复制成 `.medusa/server/.env.production` 并重载两个后端进程（见第 6 节）。远程连接失败时先按第 4.1、4.2 节验证连通性。
 - `MEDUSA_WORKER_MODE` 由 PM2 的 `env` 传入时优先于 `.env` 里的同名变量，因此两个进程可以共用一个 `.env`。
 - 忘记密码限流是**进程内固定窗口**：同一邮箱 15 分钟 3 次、12 小时 6 次；同一 IP 15 分钟 10 次、12 小时 30 次。超限仍返回 201 且不发信，前台提示不变。限流值写在 `apps/backend/src/lib/password-reset-rate-limit.ts`，改完要重启后端。多实例部署时每个进程各算各的；要跨实例统一，需要把计数换成共享存储（Redis）。
 - `JWT_SECRET` / `COOKIE_SECRET` / `PAYPAL_ENCRYPTION_KEY` / `MAKEPAY_ENCRYPTION_KEY` / `DIGITAL_DOWNLOADS_ENCRYPTION_KEY` / `DIGITAL_DOWNLOADS_TOKEN_SECRET` / `DIGITAL_DOWNLOADS_LOCAL_SIGNING_SECRET` **必须备份**。换掉支付相关的 `*_ENCRYPTION_KEY` 等于丢失已保存的支付凭据，只能重新在后台连接；换掉数字下载的三个密钥会让已存的许可码无法解密，或让插件拒绝启动。
@@ -412,11 +488,33 @@ rsync -a --delete static/ .medusa/server/static/
 NODE_OPTIONS=--max-old-space-size=4096 pnpm --filter "@dtc/backend..." -r build
 ```
 
-执行数据库迁移（会同时运行 `src/migration-scripts` 里的初始化数据脚本：店铺、销售渠道、publishable key、区域、税费、商品等）：
+先确认应用服务器能连到远程数据库（`.env` 里的 `DATABASE_URL` 已包含主机、端口和 SSL 参数；`psql` 需要 `postgresql-client`）：
+
+```bash
+cd /www/wwwroot/veomon/apps/backend
+set -a; . ./.env; set +a
+psql "$DATABASE_URL" -c "select version()"   # 期望 PostgreSQL 15+
+```
+
+执行数据库迁移（会同时运行 `src/migration-scripts` 里的初始化数据脚本：店铺、销售渠道、publishable key、区域、税费、商品等）。迁移在应用服务器上执行，通过 `DATABASE_URL` 连接远程库，不需要登录数据库服务器：
 
 ```bash
 cd /www/wwwroot/veomon/apps/backend
 NODE_ENV=production pnpm exec medusa db:migrate
+```
+
+> 迁移要建表和改表，数据库账号需要是该库的 owner（或对 `public` schema 有 CREATE/ALTER 权限）。报 `permission denied for schema public` 时，在数据库上用管理员账号执行 `ALTER DATABASE veomon OWNER TO veomon;`，并在 `veomon` 库内执行 `ALTER SCHEMA public OWNER TO veomon;`。
+
+修改了 `DATABASE_URL` 或 `REDIS_URL` 后，要把 `.env` 同步到构建目录并重载两个进程，否则进程仍使用旧连接：
+
+```bash
+cd /www/wwwroot/veomon/apps/backend
+cp .env .medusa/server/.env.production
+chmod 600 .medusa/server/.env.production
+
+cd /www/wwwroot/veomon
+pm2 reload veomon-backend --update-env
+pm2 reload veomon-worker --update-env
 ```
 
 创建管理员账号：
@@ -545,7 +643,8 @@ pm2 logs veomon-worker --lines 30 --nostream
 
 - 配了 `REDIS_URL`，`medusa-config.ts` 会载入 `event-bus-redis`、`cache-redis`、`workflow-engine-redis` 三个模块；事件、工作流状态和缓存都落到 Redis，API 发出的事件才能被 worker 收到。
 - 没配时三个模块退回进程内存版：API 发出的 `order.placed` 等事件只在本进程内分发，worker 什么也收不到，定时任务的锁也不共享。
-- Redis 只需本机可达（`redis://127.0.0.1:6379`），**不要**对公网开放，也不需要密码（若加了密码写成 `redis://:密码@127.0.0.1:6379`）。
+- Redis 可以放在单独一台服务器：写成 `redis://:<URL编码后的密码>@<Redis主机>:6379/0`，**必须设置密码**。Redis 的防火墙/安全组只放行 API 和 worker 所在服务器的 IP 访问 `6379`，不要对公网开放；跨公网时启用 TLS 并改用 `rediss://`。本机 Redis 可用 `redis://127.0.0.1:6379`。
+- 远程 Redis 同样要开启持久化（`appendonly yes`）并配置开机自启（`systemctl enable redis-server`）。Redis 不是数据库的替代品，订单等业务数据仍在 PostgreSQL。
 - **Redis 版本要 >= 6.2**。Medusa 的 Admin 会话存储使用 RESP3，会发 `HELLO 3`；旧版（例如 5.0.x）会持续报 `Redis session store error: ERR unknown command 'HELLO'`，后台登录态存不住。装好后先确认版本：
 
   ```bash
@@ -553,7 +652,17 @@ pm2 logs veomon-worker --lines 30 --nostream
   ```
 
 - 后台会话 cookie 在 `NODE_ENV=production` 时带 `Secure`，只有 HTTPS（或 Nginx 转发的 `X-Forwarded-Proto: https`）才会生效。直接在 `http://` 上打开后台，登录请求会成功但会话存不住，必须走第 8 节的 HTTPS 反代。
-- 启动日志里出现 “redisUrl not found. A fake redis instance will be used.” 就说明 Redis 没生效：检查 `.env` 的 `REDIS_URL`、Redis 是否在跑（`redis-cli ping` 应返回 `PONG`），然后 `pm2 reload` 两个进程。
+- 启动日志里出现 “redisUrl not found. A fake redis instance will be used.” 就说明 Redis 没生效：检查 `.env` 的 `REDIS_URL`（主机、端口、密码、结尾 `/0`）、远程 Redis 是否在跑且白名单放行应用服务器，并用 `redis-cli -h <Redis主机> -a '<密码>' ping` 确认返回 `PONG`。改完 `.env` 后同步并重载两个进程：
+
+  ```bash
+  cd /www/wwwroot/veomon/apps/backend
+  cp .env .medusa/server/.env.production
+  chmod 600 .medusa/server/.env.production
+
+  cd /www/wwwroot/veomon
+  pm2 reload veomon-backend --update-env
+  pm2 reload veomon-worker --update-env
+  ```
 - Redis 不可用期间，页面仍可浏览，但下单事件、邮件、缓存失效会停住；建议把 Redis 加入开机自启（`systemctl enable redis` 或 aaPanel 的 Redis 管理器）。
 
 本机实测（2026-12-10，Windows + Redis 8.12.2，替换掉原来的 5.0.14.1）：
@@ -973,7 +1082,8 @@ pm2 save
 补充：
 
 - 只有新增了迁移（新模块、新模型或升级 Medusa）才需要 `db:migrate`；重复执行是安全的。只改前台样式则跳过第 4 步。
-- 改动了 `.env` 里的运行期变量后，必须 `pm2 reload <name> --update-env` 才会生效。
+- 使用远程 PostgreSQL 时，第 4 步同样在应用服务器上执行，连接的是 `.env` 里的 `DATABASE_URL`；执行前先确认 `psql "$DATABASE_URL" -c "select 1"` 成功，且应用服务器的出口 IP 仍在数据库白名单里。
+- 改动了 `.env` 里的运行期变量后，必须先 `cp .env .medusa/server/.env.production`，再 `pm2 reload <name> --update-env`，否则进程读的还是旧值。改了 `DATABASE_URL` 或 `REDIS_URL` 时要重载 `veomon-backend` 和 `veomon-worker` 两个进程。
 - 回滚：`git checkout <上一个 tag/commit>` → `pnpm install --frozen-lockfile` → 重新构建 → 重启。数据库迁移不会自动回滚，重大变更前先备份。
 
 ---
@@ -983,8 +1093,10 @@ pm2 save
 需要备份的东西只有四类：
 
 ```bash
-# 1. 数据库
-pg_dump -h 127.0.0.1 -U veomon -Fc veomon > /www/backup/veomon-$(date +%F).dump
+# 1. 数据库（远程库同样从这里执行，连接串已含主机和 SSL；需先装 postgresql-client）
+cd /www/wwwroot/veomon/apps/backend
+set -a; . ./.env; set +a
+pg_dump -Fc "$DATABASE_URL" > /www/backup/veomon-$(date +%F).dump
 
 # 2. 本地文件：商品图与 CMS/Blog 媒体（进程 cwd 下的 static）
 tar -czf /www/backup/veomon-static-$(date +%F).tar.gz \
@@ -1003,7 +1115,7 @@ tar -czf /www/backup/veomon-digital-$(date +%F).tar.gz \
 # 4. 代码与构建产物（可选，代码在 Git 里）
 ```
 
-可用 aaPanel 的 **Cron** 任务每天执行第 1、2、2.1 条，并把 `/www/backup` 同步到异地（面板的 S3/Google Drive 备份插件）。
+可用 aaPanel 的 **Cron** 任务每天执行第 1、2、2.1 条，并把 `/www/backup` 同步到异地（面板的 S3/Google Drive 备份插件）。使用云数据库时，优先开启服务商提供的自动备份/时间点恢复（PITR），本地 `pg_dump` 作为额外副本。自建 Redis 的持久化文件在 Redis 服务器的数据目录（开启 `appendonly yes` 后是 `appendonlydir/`），它只保存缓存和队列状态，不是业务数据的主要备份。
 
 特别提醒：`MAKEPAY_ENCRYPTION_KEY`、`PAYPAL_ENCRYPTION_KEY`、`JWT_SECRET`、`COOKIE_SECRET` 丢失会导致已保存的支付凭据无法解密或所有登录态失效。数据库备份必须和这些密钥一起才能完整恢复。
 
@@ -1018,7 +1130,9 @@ tar -czf /www/backup/veomon-digital-$(date +%F).tar.gz \
 | 后台数字下载上传被浏览器拦截，报 CORS | R2 bucket 的 CORS 没允许 Admin 域名。按第 5.1 节添加 `PUT` 和 `content-type`、`if-none-match`、`x-amz-checksum-sha256` 头，并暴露 `ETag`。 |
 | R2/S3 上传返回 403 或 `InvalidAccessKeyId` | Access Key、Secret、Account ID 或 endpoint 写错；确认 R2 API token 有该 bucket 的 Object Read & Write 权限。 |
 | 502 Bad Gateway | 进程没起来或端口不对：`pm2 list`、`pm2 logs veomon-backend --lines 200`、`ss -lntp \| grep 9000`。常见是构建失败或 `.env` 里 `DATABASE_URL` 连不上。 |
-| 后端起不来，日志提示数据库连接错误 | 检查 PostgreSQL 是否运行、账号密码/库名、`pg_hba.conf` 是否允许 `127.0.0.1`；可在 `apps/backend` 用 `NODE_ENV=production pnpm exec medusa db:migrate` 复现。 |
+| 后端起不来，日志提示数据库连接错误 | 在应用服务器上执行 `psql "$DATABASE_URL" -c "select 1"`：确认远程库运行、账号密码/库名正确、安全组/防火墙白名单包含应用服务器出口 IP、`sslmode=require`（或服务商要求的 SSL 参数）正确；自建库检查 `pg_hba.conf` 是否允许应用服务器 IP。改完 `.env` 后同步到 `.medusa/server/.env.production` 并重载两个进程。 |
+| 数据库连接超时、`no pg_hba.conf entry` 或 `SSL required` | 远程库的安全组/白名单没放行应用服务器 IP，或自建 PostgreSQL 的 `listen_addresses` / `pg_hba.conf` 不允许远程连接，或连接串没带 SSL 参数。按第 4.1 节检查，并确认应用服务器能访问数据库的 `5432` 端口。 |
+| 迁移报 `permission denied for schema public` | 数据库账号没有 DDL 权限。让该账号成为库的 owner，或对库内 `public` schema 授予 CREATE/ALTER（见第 4.1、6 节）。 |
 | `https://api.example.com/app` 404 或白屏 | Admin 没构建：重新执行 `pnpm --filter "@dtc/backend..." -r build`；确认 `apps/backend/.medusa/server/public/admin/index.html` 存在；Nginx 不要对 `/app` 做 rewrite。 |
 | 前台构建报 “Missing required environment variables” | 缺少 `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY`，补到 `apps/storefront/.env.production` 后重新 `pnpm build`。 |
 | 前台能打开但商品为空 / 401 | publishable key 错误或未关联 Sales Channel；或 `NEXT_PUBLIC_MEDUSA_BACKEND_URL` 不是公网地址（构建时写死）。 |
@@ -1027,7 +1141,8 @@ tar -czf /www/backup/veomon-digital-$(date +%F).tar.gz \
 | 上传商品图片 413 | Nginx `client_max_body_size` 太小，加到 `100m` 并 reload。 |
 | 图片 404 | 文件在进程 cwd 下的 `static/`，即 `.medusa/server/static`。确认第 6 节的同步步骤执行过（`apps/backend/static` 的内容已复制过去），并确认 PM2 的 `cwd` 是 `.medusa/server`；备份/迁移时该目录要一起搬。 |
 | CMS 保存后前台不更新 | 后端 `STOREFRONT_URL`、`STOREFRONT_REVALIDATE_SECRET` 与前台 `REVALIDATE_SECRET` 不一致，或前台域名不可达。 |
-| 启动日志 “redisUrl not found. A fake redis instance will be used.” | 生产环境说明 `REDIS_URL` 没生效：`.env` 为空、值写错、或 Redis 没运行（`redis-cli ping`）。不修的话 worker 收不到 API 的事件，定时任务也不按预期执行。 |
+| 启动日志 “redisUrl not found. A fake redis instance will be used.” | 生产环境说明 `REDIS_URL` 没生效：`.env` 为空、地址或密码写错、或远程 Redis 不可达。在应用服务器上执行 `redis-cli -h <Redis主机> -a '<密码>' ping`，并确认 Redis 安全组/防火墙放行了应用服务器 IP、Redis 正在运行。改完 `.env` 后同步到 `.medusa/server/.env.production` 并重载两个进程。不修的话 worker 收不到 API 的事件，定时任务也不按预期执行。 |
+| Redis 报 `NOAUTH`、`WRONGPASS` 或连接被拒绝 | 密码错误、密码里的特殊字符没做 URL 编码，或 `redis.conf` 没配 `requirepass`；确认 `REDIS_URL` 格式为 `redis://:<密码>@<Redis主机>:6379/0`。连接被拒绝时检查 Redis 的 `bind` 地址、端口和防火墙白名单（第 4.2 节）。 |
 | 定时任务没执行 / 邮件发两份 | worker 没起，或两个进程都是 `shared`：`pm2 list` 应有 `veomon-backend` 和 `veomon-worker`；用 `pm2 env <id> \| grep MEDUSA_WORKER_MODE` 确认分别是 `server` 和 `worker`。 |
 | worker 日志里定时任务提前结束 | 在 worker 进程里看；`medusa exec` 手动跑会强制 `server` 模式，跟 cron 行为不同。 |
 | `Unsupported engine` / Node 版本报错 | 服务器 Node 低于 22.23.4，换版本并把 `node` 指向新路径（PM2 用其 `interpreter` 启动，需重启 PM2 守护进程：`pm2 update`）。 |
@@ -1066,6 +1181,14 @@ cd apps/storefront && pnpm build
 # 迁移与管理员
 cd apps/backend && NODE_ENV=production pnpm exec medusa db:migrate
 cd apps/backend && NODE_ENV=production pnpm exec medusa user -e admin@example.com -p '<密码>'
+
+# 远程连接检查（把占位符换成实际值）
+psql "postgres://veomon:<密码>@<数据库主机>:5432/veomon?sslmode=require" -c "select 1"
+redis-cli -h <Redis主机> -p 6379 -a '<密码>' ping
+
+# 同步 .env 到构建目录并重载两个后端进程
+cd /www/wwwroot/veomon/apps/backend && cp .env .medusa/server/.env.production && chmod 600 .medusa/server/.env.production
+cd /www/wwwroot/veomon
 
 # 进程
 pm2 start ecosystem.config.js
