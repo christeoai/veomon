@@ -207,6 +207,12 @@ Each new request emits `return-request.created`. A subscriber emails the merchan
 - `MAILER_SMTP_*`: the SMTP settings used for order emails. Without them the request is still saved and listed, but no email is sent.
 - `RETURN_WINDOW_DAYS`: days after the order date in which a request is allowed. Defaults to 30.
 
+### Account deletion
+
+Customers delete their own account at `/[countryCode]/account/privacy`. The backend emails a one-time link, and the link runs the `erase-customer-data` workflow. Orders stay for accounting with placeholder values in place of the customer's details.
+
+How it works, which data is kept, what the direct SQL step does, and the retention rules: [docs/account-deletion.md](docs/account-deletion.md).
+
 ## Resources
 
 - [Medusa Documentation](https://docs.medusajs.com)
