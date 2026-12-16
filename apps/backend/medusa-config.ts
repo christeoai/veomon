@@ -261,6 +261,11 @@ module.exports = defineConfig({
     {
       resolve: './src/modules/return-request',
     },
+    // Customer self-service account deletion. The module stores only the hash
+    // of a one-time confirmation token, never the token or personal data.
+    {
+      resolve: './src/modules/customer-erasure',
+    },
     {
       resolve: '@medusajs/medusa/locking',
       options: {
