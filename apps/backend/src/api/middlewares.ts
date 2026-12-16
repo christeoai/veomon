@@ -182,6 +182,14 @@ export default defineMiddlewares({
       middlewares: [authenticate('customer', ['session', 'bearer'])],
     },
     {
+      // Starting a deletion needs a session: the request is always made for the
+      // signed-in customer. Confirming it does not, because the one-time token
+      // in the email is the credential and the link may open on another device.
+      method: ['POST'],
+      matcher: '/store/account/erasure',
+      middlewares: [authenticate('customer', ['session', 'bearer'])],
+    },
+    {
       method: ['POST'],
       matcher: '/store/return-requests/:id/tracking',
       middlewares: [
