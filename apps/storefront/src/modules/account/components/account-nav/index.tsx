@@ -4,6 +4,7 @@ import {
   ArrowDownTray,
   ArrowPath,
   ArrowRightOnRectangle,
+  Heart,
 } from "@medusajs/icons"
 import { clx } from "@modules/common/components/ui"
 import { useParams, usePathname } from "next/navigation"
@@ -120,6 +121,21 @@ const AccountNav = ({
                 </li>
                 <li>
                   <LocalizedClientLink
+                    href="/account/wishlist"
+                    className="flex items-center justify-between py-4 border-b border-gray-200 px-8"
+                    data-testid="wishlist-link"
+                  >
+                    <>
+                      <div className="flex items-center gap-x-2">
+                        <Heart />
+                        <span>Wishlist</span>
+                      </div>
+                      <ChevronDown className="transform -rotate-90" />
+                    </>
+                  </LocalizedClientLink>
+                </li>
+                <li>
+                  <LocalizedClientLink
                     href="/account/privacy"
                     className="flex items-center justify-between py-4 border-b border-gray-200 px-8"
                     data-testid="privacy-link"
@@ -209,6 +225,15 @@ const AccountNav = ({
                   data-testid="downloads-link"
                 >
                   Downloads
+                </AccountNavLink>
+              </li>
+              <li>
+                <AccountNavLink
+                  href="/account/wishlist"
+                  route={route!}
+                  data-testid="wishlist-link"
+                >
+                  Wishlist
                 </AccountNavLink>
               </li>
               <li>

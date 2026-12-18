@@ -1,8 +1,10 @@
 import { Text } from "@modules/common/components/ui"
 import { getProductPrice } from "@lib/util/get-product-price"
+import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Thumbnail from "../thumbnail"
+import WishlistIconButton from "../wishlist-icon-button"
 import PreviewPrice from "./price"
 
 export default async function ProductPreview({
@@ -27,9 +29,14 @@ export default async function ProductPreview({
     product,
   })
 
+  const defaultVariant =
+    product.variants?.find(isVariantInStock) ?? product.variants?.[0]
+
   return (
-    <LocalizedClientLink href={`/products/${product.handle}`} className="group">
-      <div data-testid="product-wrapper">
+    <div className="relative group" data-testid="product-card">
+      <WishlistIconButton variantId={defaultVariant?.id} />
+      <LocalizedClientLink href={`/products/${product.handle}`} className="group">
+        <div data-testid="product-wrapper">
         <Thumbnail
           thumbnail={product.thumbnail}
           images={product.images}
@@ -45,7 +52,8 @@ export default async function ProductPreview({
             {cheapestPrice && <PreviewPrice price={cheapestPrice} />}
           </div>
         </div>
-      </div>
-    </LocalizedClientLink>
+        </div>
+      </LocalizedClientLink>
+    </div>
   )
 }

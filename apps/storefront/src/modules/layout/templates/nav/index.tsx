@@ -7,6 +7,7 @@ import { StoreRegion } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import CartButton from "@modules/layout/components/cart-button"
 import Search from "@modules/layout/components/search"
+import WishlistButton from "@modules/layout/components/wishlist-button"
 import SideMenu from "@modules/layout/components/side-menu"
 import SiteLink from "@modules/layout/components/site-link"
 import type { SiteLayout } from "@modules/layout/types"
@@ -59,6 +60,7 @@ export default async function Nav({ layout }: { layout: SiteLayout }) {
 
           <div className="flex items-center gap-x-6 h-full flex-1 basis-0 justify-end">
             <Search />
+            <WishlistButton />
             <div className="hidden small:flex items-center gap-x-6 h-full">
               {layout.nav_links.map((link, index) => (
                 <SiteLink

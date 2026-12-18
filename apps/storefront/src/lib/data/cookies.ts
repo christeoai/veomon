@@ -162,3 +162,27 @@ export const removeCartId = async () => {
     maxAge: -1,
   })
 }
+
+// The guest wishlist id. Signed-in customers use their account lists instead,
+// so this cookie only exists while the visitor is a guest.
+export const getWishlistId = async () => {
+  const cookies = await nextCookies()
+  return cookies.get("_medusa_wishlist_id")?.value
+}
+
+export const setWishlistId = async (wishlistId: string) => {
+  const cookies = await nextCookies()
+  cookies.set("_medusa_wishlist_id", wishlistId, {
+    maxAge: 60 * 60 * 24 * 30,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  })
+}
+
+export const removeWishlistId = async () => {
+  const cookies = await nextCookies()
+  cookies.set("_medusa_wishlist_id", "", {
+    maxAge: -1,
+  })
+}

@@ -1,13 +1,15 @@
 "use client"
 
 import type { Hit } from "instantsearch.js"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useHits, useInstantSearch } from "react-instantsearch"
 
+import { getWishlistVariantIdsByProduct } from "@lib/data/wishlist"
 import useSearchSettled from "@lib/hooks/use-search-settled"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Text } from "@modules/common/components/ui"
 import Thumbnail from "@modules/products/components/thumbnail"
+import WishlistIconButton from "@modules/products/components/wishlist-icon-button"
 import SkeletonProductGrid from "@modules/skeletons/templates/skeleton-product-grid"
 import SearchPagination from "./pagination"
 import HitPrice, { HitPricing } from "./price"
@@ -29,6 +31,31 @@ const StoreHits = ({ hitsPerPage, currencyCode }: StoreHitsProps) => {
   const { items } = useHits<ProductHit>()
   const { status, error, indexUiState } = useInstantSearch()
   const { isSearching, hasNoResultsYet } = useSearchSettled()
+
+  const [variantIds, setVariantIds] = useState<Record<string, string>>({})
+  const productIdsKey = items.map((hit) => hit.objectID).join(",")
+
+  useEffect(() => {
+    const productIds = productIdsKey ? productIdsKey.split(",") : []
+
+    if (!productIds.length) {
+      return
+    }
+
+    let active = true
+
+    getWishlistVariantIdsByProduct(productIds)
+      .then((map) => {
+        if (active) {
+          setVariantIds(map)
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
+    }
+  }, [productIdsKey])
 
   const { page, ...refinements } = indexUiState
   const currentPage = page ?? 1
@@ -81,23 +108,26 @@ const StoreHits = ({ hitsPerPage, currencyCode }: StoreHitsProps) => {
           {items.map((hit) =>
             hit.handle ? (
               <li key={hit.objectID}>
-                <LocalizedClientLink
-                  href={`/products/${hit.handle}`}
-                  className="group"
-                >
-                  <div data-testid="product-wrapper">
-                    <Thumbnail thumbnail={hit.thumbnail} size="full" />
-                    <div className="flex txt-compact-medium mt-4 justify-between">
-                      <Text
-                        className="text-ui-fg-subtle"
-                        data-testid="product-title"
-                      >
-                        {hit.title}
-                      </Text>
-                      <HitPrice hit={hit} currencyCode={currencyCode} />
+                <div className="relative group" data-testid="product-card">
+                  <WishlistIconButton variantId={variantIds[hit.objectID]} />
+                  <LocalizedClientLink
+                    href={`/products/${hit.handle}`}
+                    className="group"
+                  >
+                    <div data-testid="product-wrapper">
+                      <Thumbnail thumbnail={hit.thumbnail} size="full" />
+                      <div className="flex txt-compact-medium mt-4 justify-between">
+                        <Text
+                          className="text-ui-fg-subtle"
+                          data-testid="product-title"
+                        >
+                          {hit.title}
+                        </Text>
+                        <HitPrice hit={hit} currencyCode={currencyCode} />
+                      </div>
                     </div>
-                  </div>
-                </LocalizedClientLink>
+                  </LocalizedClientLink>
+                </div>
               </li>
             ) : null
           )}

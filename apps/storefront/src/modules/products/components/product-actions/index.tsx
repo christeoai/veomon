@@ -14,6 +14,7 @@ import { useParams, usePathname } from "next/navigation"
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import ProductPrice from "../product-price"
 import MobileActions from "./mobile-actions"
+import WishlistButton from "../wishlist-button"
 import { useRouter } from "next/navigation"
 
 type ProductActionsProps = {
@@ -227,6 +228,10 @@ export default function ProductActions({
               : "Add to cart"}
           </Button>
         </form>
+        <WishlistButton
+          variantId={isValidVariant ? selectedVariant?.id : undefined}
+          disabled={!!disabled || isAdding}
+        />
         <MobileActions
           product={product}
           variant={selectedVariant}

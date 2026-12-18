@@ -24,6 +24,7 @@
     "seed:blog": "medusa exec ./src/scripts/seed-blog.ts"
   },
   "dependencies": {
+    "@alphabite/medusa-wishlist": "^0.7.7",
     "@easypayment/medusa-payment-paypal": "^1.3.17",
     "@makecrypto/medusa-plugin-digital-downloads": "0.4.0",
     "@makecrypto/medusa-plugin-makepay": "1.0.1",

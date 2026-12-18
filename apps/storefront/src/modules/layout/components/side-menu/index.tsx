@@ -16,6 +16,7 @@ const SideMenuItems = {
   Home: "/",
   Store: "/store",
   Journal: "/blog",
+  Wishlist: "/wishlist",
   Account: "/account",
   Cart: "/cart",
 }

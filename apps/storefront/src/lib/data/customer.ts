@@ -17,6 +17,7 @@ import {
   setAuthToken,
   setPendingCustomer,
 } from "./cookies"
+import { transferGuestWishlist } from "./wishlist"
 
 export type CustomerAuthState =
   | { state: "error"; error: string }
@@ -224,6 +225,12 @@ async function completeLogin(
     await transferCart()
   } catch (error) {
     return { state: "error", error: String(error) }
+  }
+
+  try {
+    await transferGuestWishlist()
+  } catch {
+    // A failed wishlist transfer must not block sign-in.
   }
 
   return { state: "success" }

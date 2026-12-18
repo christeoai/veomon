@@ -209,6 +209,18 @@ module.exports = defineConfig({
         },
       },
     },
+    // Wishlist: multiple wishlists per customer, guest wishlists and a
+    // customer-level transfer on login. The plugin registers its own module,
+    // store routes (/store/wishlists) and Admin page (/app/wishlists); do not
+    // add it under `modules` as well.
+    {
+      resolve: '@alphabite/medusa-wishlist',
+      options: {
+        includeWishlistItems: true,
+        includeWishlistItemsTake: 5,
+        allowGuestWishlist: true,
+      },
+    },
   ],
   modules: [
     // Swap the in-memory defaults for the Redis versions only when Redis is
