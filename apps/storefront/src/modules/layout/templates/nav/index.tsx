@@ -60,7 +60,6 @@ export default async function Nav({ layout }: { layout: SiteLayout }) {
 
           <div className="flex items-center gap-x-6 h-full flex-1 basis-0 justify-end">
             <Search />
-            <WishlistButton />
             <div className="hidden small:flex items-center gap-x-6 h-full">
               {layout.nav_links.map((link, index) => (
                 <SiteLink
@@ -77,6 +76,7 @@ export default async function Nav({ layout }: { layout: SiteLayout }) {
                 Account
               </LocalizedClientLink>
             </div>
+            <WishlistButton />
             <Suspense
               fallback={
                 <LocalizedClientLink
