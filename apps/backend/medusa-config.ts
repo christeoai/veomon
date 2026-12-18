@@ -221,6 +221,13 @@ module.exports = defineConfig({
         allowGuestWishlist: true,
       },
     },
+    // Agilo Analytics: sales, product, customer and return dashboards plus
+    // widgets in the Medusa Admin. The plugin ships Admin routes and widgets
+    // only; it needs no modules, migrations or environment variables.
+    {
+      resolve: '@agilo/medusa-analytics-plugin',
+      options: {},
+    },
   ],
   modules: [
     // Swap the in-memory defaults for the Redis versions only when Redis is
