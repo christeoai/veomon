@@ -32,6 +32,18 @@ const MAX_VARIANTS = 12
 const INGEST_CHUNK_SIZE = 25
 
 /**
+ * A freshly migrated database has search index tables, but the index only gets
+ * an active version once seeding has run (which the backend does on boot).
+ */
+function isSearchIndexUnavailableError(error: unknown): boolean {
+  return (
+    error instanceof MedusaError &&
+    error.type === MedusaError.Types.NOT_FOUND &&
+    error.message.includes('has no active version yet')
+  )
+}
+
+/**
  * Deterministic PRNG (mulberry32). Keeps re-runs identical, so the same handle
  * always describes the same product.
  */
@@ -341,13 +353,24 @@ export default async function seedDemoProducts({ container }: ExecArgs) {
     fields: ['id'],
   })
 
-  for (let start = 0; start < allProducts.length; start += INGEST_CHUNK_SIZE) {
-    const chunk = allProducts.slice(start, start + INGEST_CHUNK_SIZE)
+  try {
+    for (let start = 0; start < allProducts.length; start += INGEST_CHUNK_SIZE) {
+      const chunk = allProducts.slice(start, start + INGEST_CHUNK_SIZE)
 
-    await search.ingest({
-      name: 'product.created',
-      data: chunk.map((product) => ({ id: product.id })),
-    } as never)
+      await search.ingest({
+        name: 'product.created',
+        data: chunk.map((product) => ({ id: product.id })),
+      } as never)
+    }
+  } catch (error) {
+    if (!isSearchIndexUnavailableError(error)) {
+      throw error
+    }
+
+    logger.warn(
+      'Skipped search index catch-up: the product search index has no active version yet. Products are saved. Start the backend once to seed the index, then re-run this script if the storefront search is still empty.'
+    )
+    return
   }
 
   logger.info(`Search index caught up for ${allProducts.length} product(s).`)

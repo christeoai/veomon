@@ -15,6 +15,7 @@ import {
   deleteProductCategoriesWorkflow,
   deleteProductsWorkflow,
   updateProductCategoriesWorkflow,
+  updateProductVariantsWorkflow,
 } from "@medusajs/medusa/core-flows"
 import {
   ContainerRegistrationKeys,
@@ -160,6 +161,18 @@ type CmsLayoutService = {
     config?: Record<string, unknown>
   ) => Promise<StoredSiteLayout[]>
   updateCmsSiteLayouts: (input: Record<string, unknown>) => Promise<unknown>
+}
+
+/**
+ * A freshly migrated database has search index tables, but the index only gets
+ * an active version once seeding has run (which the backend does on boot).
+ */
+function isSearchIndexUnavailableError(error: unknown): boolean {
+  return (
+    error instanceof MedusaError &&
+    error.type === MedusaError.Types.NOT_FOUND &&
+    error.message.includes("has no active version yet")
+  )
 }
 
 export default async function seedAccessories({ container }: ExecArgs) {
@@ -368,6 +381,41 @@ export default async function seedAccessories({ container }: ExecArgs) {
     logger.info(`Created ${products.length} accessor(ies)`)
   }
 
+  // Older runs could leave an accessory variant with managed inventory but no
+  // stock item, which makes adding it to a cart fail. Accessories have no
+  // countable stock, so turn managed inventory off for those variants.
+  const { data: accessoryProducts } = await query.graph({
+    entity: "product",
+    fields: [
+      "variants.id",
+      "variants.manage_inventory",
+      "variants.inventory_items.inventory_item_id",
+    ],
+    filters: { handle: PRODUCTS.map((product) => product.handle) },
+  })
+  const unmanagedVariantIds = accessoryProducts.flatMap((product) =>
+    (product.variants ?? [])
+      .filter(
+        (variant) =>
+          variant?.manage_inventory &&
+          (variant.inventory_items ?? []).length === 0
+      )
+      .map((variant) => variant?.id)
+      .filter((id): id is string => Boolean(id))
+  )
+
+  if (unmanagedVariantIds.length) {
+    await updateProductVariantsWorkflow(container).run({
+      input: {
+        selector: { id: unmanagedVariantIds },
+        update: { manage_inventory: false },
+      },
+    })
+    logger.info(
+      `Turned off managed inventory on ${unmanagedVariantIds.length} accessory variant(s) with no stock item.`
+    )
+  }
+
   // ---- Remove leftover clothing categories and empty collections ----------
 
   // Both are only ever deleted when they hold no products, so a catalogue that
@@ -481,13 +529,28 @@ export default async function seedAccessories({ container }: ExecArgs) {
     fields: ["id"],
   })
 
-  for (let start = 0; start < allProducts.length; start += INGEST_CHUNK_SIZE) {
-    const chunk = allProducts.slice(start, start + INGEST_CHUNK_SIZE)
+  try {
+    for (
+      let start = 0;
+      start < allProducts.length;
+      start += INGEST_CHUNK_SIZE
+    ) {
+      const chunk = allProducts.slice(start, start + INGEST_CHUNK_SIZE)
 
-    await search.ingest({
-      name: "product.created",
-      data: chunk.map((product) => ({ id: product.id })),
-    } as never)
+      await search.ingest({
+        name: "product.created",
+        data: chunk.map((product) => ({ id: product.id })),
+      } as never)
+    }
+  } catch (error) {
+    if (!isSearchIndexUnavailableError(error)) {
+      throw error
+    }
+
+    logger.warn(
+      "Skipped search index catch-up: the product search index has no active version yet. Products are saved. Start the backend once to seed the index, then re-run this script if the storefront search is still empty."
+    )
+    return
   }
 
   logger.info(`Search index caught up for ${allProducts.length} product(s).`)
