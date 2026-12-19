@@ -296,7 +296,7 @@ MEDUSA_BACKEND_URL=https://api.example.com
 
 # ---------- MakePay（加密支付） ----------
 MAKEPAY_BACKEND_URL=https://api.example.com
-MAKEPAY_STOREFRONT_RETURN_URL=https://shop.example.com/dk/checkout/makepay/return
+MAKEPAY_STOREFRONT_RETURN_URL=https://shop.example.com/gb/checkout/makepay/return
 # 必须是「恰好 32 字节随机数」的 base64：openssl rand -base64 32
 MAKEPAY_ENCRYPTION_KEY=<base64(32字节)>
 MEDUSA_ADMIN_PATH=/app
@@ -834,7 +834,19 @@ curl -s -H "x-publishable-api-key: pk_..." https://api.example.com/store/cart-re
 
 不带 key 返回 400，属于正常。返回 404 说明后端没有这个接口（还没部署，或 PM2 没重启到新版本）。
 
-改天数的步骤：改 `.env` 里的 `STALE_CART_DAYS` → `pm2 restart veomon-backend --update-env` → 刷新购物车页确认提示条显示新天数。
+改天数的步骤（运行中的进程读的是 `.medusa/server/.env.production`，所以要先同步）：
+
+```bash
+cd /www/wwwroot/veomon/apps/backend
+# 1. 改 .env 里的 STALE_CART_DAYS
+cp .env .medusa/server/.env.production
+chmod 600 .medusa/server/.env.production
+# 2. 重启 API（提示条）和 worker（清理任务）
+pm2 restart veomon-backend --update-env
+pm2 restart veomon-worker --update-env
+```
+
+然后刷新购物车页确认提示条显示新天数。
 
 ---
 
@@ -885,7 +897,7 @@ chmod 600 .env.production
 NEXT_PUBLIC_MEDUSA_BACKEND_URL=https://api.example.com
 NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_<第8步复制>
 NEXT_PUBLIC_BASE_URL=https://shop.example.com
-NEXT_PUBLIC_DEFAULT_REGION=dk
+NEXT_PUBLIC_DEFAULT_REGION=gb
 
 # 服务端使用：数字下载代理等。不填时回退到 NEXT_PUBLIC_MEDUSA_BACKEND_URL。
 MEDUSA_BACKEND_URL=https://api.example.com
@@ -972,9 +984,12 @@ ADMIN_CORS=https://api.example.com
 AUTH_CORS=https://api.example.com,https://shop.example.com
 ```
 
-改完必须重启后端（API 和 worker 都读同一份 `.env`）：
+改完后先把 `.env` 同步到构建目录（进程从 `.medusa/server` 启动，读的是那里的 `.env.production`），再重启后端：
 
 ```bash
+cd /www/wwwroot/veomon/apps/backend
+cp .env .medusa/server/.env.production
+chmod 600 .medusa/server/.env.production
 pm2 restart veomon-backend veomon-worker --update-env
 ```
 
@@ -1011,7 +1026,7 @@ pm2 env <id> | grep MEDUSA_WORKER_MODE   # id 见 pm2 list
 
 Admin 面板（`https://api.example.com/app`）里还需要完成：
 
-1. **Settings → Regions / Currencies / Tax**：确认区域、国家、货币、税率（迁移脚本会创建 7 个国家区域，按业务调整）。
+1. **Settings → Regions / Currencies / Tax**：确认区域、国家、货币、税率（迁移脚本会创建一个 EUR 区域 `Europe`，包含 7 个国家 `gb`、`de`、`dk`、`se`、`fr`、`es`、`it`；执行 `src/scripts/setup-uk-region.ts` 后，`gb` 会移到单独的 `United Kingdom` 区域并使用 `gbp`，其余 6 个国家留在 EUR 区域，按业务调整）。
 2. **Settings → Publishable API key**：确认 key 关联了正确的 Sales Channel，前台商品才能查到。
 3. **Settings → PayPal**：填写 PayPal 凭证（加密存库）。webhook 地址使用 `MEDUSA_BACKEND_URL`，必须为公网 HTTPS。
 4. **Settings → MakePay**：连接商户账号（OAuth）。回调与 webhook 依赖 `MAKEPAY_BACKEND_URL`（HTTPS）。
@@ -1136,7 +1151,7 @@ tar -czf /www/backup/veomon-digital-$(date +%F).tar.gz \
 | `https://api.example.com/app` 404 或白屏 | Admin 没构建：重新执行 `pnpm --filter "@dtc/backend..." -r build`；确认 `apps/backend/.medusa/server/public/admin/index.html` 存在；Nginx 不要对 `/app` 做 rewrite。 |
 | 前台构建报 “Missing required environment variables” | 缺少 `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY`，补到 `apps/storefront/.env.production` 后重新 `pnpm build`。 |
 | 前台能打开但商品为空 / 401 | publishable key 错误或未关联 Sales Channel；或 `NEXT_PUBLIC_MEDUSA_BACKEND_URL` 不是公网地址（构建时写死）。 |
-| 浏览器报 CORS 错误 | `STORE_CORS` / `AUTH_CORS` 未包含前台域名（注意协议、端口、无结尾斜杠），改完 `pm2 restart veomon-backend --update-env`。 |
+| 浏览器报 CORS 错误 | `STORE_CORS` / `AUTH_CORS` 未包含前台域名（注意协议、端口、无结尾斜杠），改完先 `cp .env .medusa/server/.env.production`，再 `pm2 restart veomon-backend --update-env`（见第 11 节）。 |
 | 登录后刷新就掉登录态 | 必须走 HTTPS；同时确认 Nginx 传了 `X-Forwarded-Proto`。生产 Cookie 带 `secure`。 |
 | 上传商品图片 413 | Nginx `client_max_body_size` 太小，加到 `100m` 并 reload。 |
 | 图片 404 | 文件在进程 cwd 下的 `static/`，即 `.medusa/server/static`。确认第 6 节的同步步骤执行过（`apps/backend/static` 的内容已复制过去），并确认 PM2 的 `cwd` 是 `.medusa/server`；备份/迁移时该目录要一起搬。 |

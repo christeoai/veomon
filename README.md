@@ -72,8 +72,8 @@ The fastest way to get started is deploying with [Medusa Cloud](https://cloud.me
 1. Clone the repository and install dependencies:
 
 ```bash
-git clone https://github.com/medusajs/dtc-starter.git
-cd dtc-starter
+git clone https://github.com/donaldfery/veomon.git
+cd veomon
 pnpm install
 ```
 
@@ -174,7 +174,7 @@ The storefront is configured via environment variables in `apps/storefront/.env.
 |----------|-------------|---------|
 | `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` | Publishable API key from your Medusa backend | — |
 | `NEXT_PUBLIC_MEDUSA_BACKEND_URL` | URL of your Medusa backend | `http://localhost:9000` |
-| `NEXT_PUBLIC_DEFAULT_REGION` | Default region country code | `dk` |
+| `NEXT_PUBLIC_DEFAULT_REGION` | Default region country code | `gb` |
 | `NEXT_PUBLIC_BASE_URL` | Base URL of the storefront | `https://localhost:8000` |
 | `NEXT_PUBLIC_STRIPE_KEY` | Stripe publishable key (optional) | — |
 | `NEXT_PUBLIC_MEDUSA_PAYMENTS_PUBLISHABLE_KEY` | Medusa Payments publishable key (optional) | — |
