@@ -34,22 +34,29 @@ export async function retrieveCart(cartId?: string, fields?: string) {
     ...(await getAuthHeaders()),
   }
 
-  const next = {
-    ...(await getCacheOptions("carts")),
-  }
-
-  return await sdk.client
+  // Cart reads are personal and change on every add or update. A cached read
+  // can outlive the cart itself (for example after the retention job removes
+  // it) and keep serving a dead id, so always ask the backend.
+  const cart = await sdk.client
     .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${id}`, {
       method: "GET",
       query: {
         fields,
       },
       headers,
-      next,
-      cache: "force-cache",
+      cache: "no-store",
     })
     .then(({ cart }: { cart: HttpTypes.StoreCart }) => cart)
     .catch(() => null)
+
+  if (!cart && !cartId) {
+    // The cookie points at a cart that no longer exists. Drop it when the
+    // caller may write cookies (server actions); middleware repairs stale
+    // cookies before a page renders.
+    await removeCartId().catch(() => {})
+  }
+
+  return cart
 }
 
 export async function getOrSetCart(countryCode: string) {

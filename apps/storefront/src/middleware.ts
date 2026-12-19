@@ -3,14 +3,16 @@ import { NextRequest, NextResponse } from "next/server"
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL
 const PUBLISHABLE_API_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
-const DEFAULT_REGION = process.env.NEXT_PUBLIC_DEFAULT_REGION || "dk"
+const DEFAULT_REGION = process.env.NEXT_PUBLIC_DEFAULT_REGION || "gb"
+const CART_COOKIE = "_medusa_cart_id"
+const CART_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 
 const regionMapCache = {
   regionMap: new Map<string, HttpTypes.StoreRegion>(),
   regionMapUpdated: Date.now(),
 }
 
-async function getRegionMap(cacheId: string) {
+async function getRegionMap(cacheId: string): Promise<Map<string, HttpTypes.StoreRegion>> {
   const { regionMap, regionMapUpdated } = regionMapCache
 
   if (!BACKEND_URL) {
@@ -85,6 +87,68 @@ async function getCountryCode(
 }
 
 /**
+ * Replaces a cart id cookie that points at a deleted or completed cart with a
+ * fresh cart in the visitor's region. A stale cookie otherwise makes checkout
+ * render a 404 page.
+ */
+async function repairStaleCart(
+  request: NextRequest,
+  regionMap: Map<string, HttpTypes.StoreRegion>,
+  countryCode: string | undefined
+): Promise<string | null> {
+  const cartId = request.cookies.get(CART_COOKIE)?.value
+
+  if (!cartId) {
+    return null
+  }
+
+  const headers = {
+    "x-publishable-api-key": PUBLISHABLE_API_KEY!,
+  }
+
+  try {
+    const response = await fetch(
+      `${BACKEND_URL}/store/carts/${encodeURIComponent(cartId)}?fields=id`,
+      { headers, cache: "no-store" }
+    )
+
+    // Only a missing cart means the cookie is stale. Other failures (backend
+    // down, rate limit) keep the existing cookie and cart.
+    if (response.status !== 404 && response.status !== 400) {
+      return null
+    }
+  } catch {
+    return null
+  }
+
+  const region =
+    (countryCode ? regionMap.get(countryCode) : undefined) ??
+    regionMap.get(DEFAULT_REGION)
+
+  if (!region) {
+    return null
+  }
+
+  try {
+    const response = await fetch(`${BACKEND_URL}/store/carts`, {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ region_id: region.id }),
+      cache: "no-store",
+    })
+
+    if (!response.ok) {
+      return null
+    }
+
+    const { cart } = (await response.json()) as { cart?: { id?: string } }
+    return cart?.id ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Middleware to handle region selection and onboarding status.
  */
 export async function middleware(request: NextRequest) {
@@ -97,6 +161,25 @@ export async function middleware(request: NextRequest) {
 
   const regionMap = await getRegionMap(cacheId)
   const countryCode = await getCountryCode(request, regionMap)
+
+  // Cart pages cannot write cookies while rendering, so a stale cart cookie is
+  // repaired here before the page loads.
+  const replacementCartId =
+    request.method === "GET"
+      ? await repairStaleCart(request, regionMap, countryCode)
+      : null
+
+  const withCartCookie = (response: NextResponse) => {
+    if (replacementCartId) {
+      response.cookies.set(CART_COOKIE, replacementCartId, {
+        maxAge: CART_COOKIE_MAX_AGE,
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+      })
+    }
+    return response
+  }
 
   // if the country code is available, use it, otherwise use the default region
   const country = countryCode || DEFAULT_REGION
@@ -114,7 +197,7 @@ export async function middleware(request: NextRequest) {
         maxAge: 60 * 60 * 24,
       })
     }
-    return response
+    return withCartCookie(response)
   }
 
   // if the url doesn't have the country, redirect to it
@@ -123,7 +206,7 @@ export async function middleware(request: NextRequest) {
   const queryString = request.nextUrl.search || ""
   const redirectUrl = `${request.nextUrl.origin}/${country}${redirectPath}${queryString}`
 
-  return NextResponse.redirect(redirectUrl, 307)
+  return withCartCookie(NextResponse.redirect(redirectUrl, 307))
 }
 
 export const config = {
