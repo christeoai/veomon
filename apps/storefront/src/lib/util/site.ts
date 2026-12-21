@@ -3,6 +3,10 @@ import { headers } from "next/headers"
 
 export const STORE_NAME = "Demo Store"
 
+export type RegionLike = {
+  countries?: { iso_2?: string | null }[] | null
+}
+
 export const DEFAULT_COUNTRY_CODE = (
   process.env.NEXT_PUBLIC_DEFAULT_REGION || "gb"
 ).toLowerCase()
@@ -33,18 +37,17 @@ export const getSiteOrigin = async (): Promise<string> => {
   return originFromHeaders((name) => requestHeaders.get(name)) || "http://localhost:8000"
 }
 
-export const listCountryCodes = (
-  regions: { countries?: { iso_2?: string | null }[] | null }[]
-): string[] =>
-  regions.flatMap((region) =>
-    (region.countries ?? [])
-      .map((country) => country.iso_2?.toLowerCase())
-      .filter((code): code is string => Boolean(code))
-  )
+export const listCountryCodes = (regions: RegionLike[]): string[] => [
+  ...new Set(
+    regions.flatMap((region) =>
+      (region.countries ?? [])
+        .map((country) => country.iso_2?.toLowerCase())
+        .filter((code): code is string => Boolean(code))
+    )
+  ),
+]
 
-export const getDefaultCountryCode = (
-  regions: { countries?: { iso_2?: string | null }[] | null }[]
-) => {
+export const getDefaultCountryCode = (regions: RegionLike[]) => {
   const codes = listCountryCodes(regions)
   return codes.includes(DEFAULT_COUNTRY_CODE) ? DEFAULT_COUNTRY_CODE : codes[0]
 }

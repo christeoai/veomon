@@ -1,5 +1,6 @@
 import { listBlogCategories, listBlogPosts } from "@lib/data/blog"
 import { getRegion } from "@lib/data/regions"
+import { getRegionalAlternates } from "@lib/util/seo"
 import { Text } from "@modules/common/components/ui"
 import CategoryFilter from "@modules/blog/components/category-filter"
 import BlogPostCard from "@modules/blog/components/post-card"
@@ -13,10 +14,15 @@ type Props = {
 
 export const revalidate = 60
 
-export const metadata: Metadata = {
-  title: "Journal",
-  description:
-    "Style guides, product stories and notes from the studio behind the collection.",
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const { countryCode } = await props.params
+
+  return {
+    title: "Journal",
+    description:
+      "Style guides, product stories and notes from the studio behind the collection.",
+    alternates: await getRegionalAlternates(countryCode, "blog"),
+  }
 }
 
 export default async function BlogPage(props: Props) {

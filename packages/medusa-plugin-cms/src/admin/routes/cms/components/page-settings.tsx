@@ -1,6 +1,7 @@
 import {
   Badge,
   Button,
+  Checkbox,
   FocusModal,
   Input,
   Label,
@@ -9,12 +10,15 @@ import {
 } from "@medusajs/ui"
 import { useEffect, useState } from "react"
 import type { CmsPageStatus } from "../types"
+import MediaField from "./media-field"
 
 export type PageSettingsValues = {
   title: string
   slug: string
   seoTitle: string
   seoDescription: string
+  seoImage: string
+  noindex: boolean
   status: CmsPageStatus
 }
 
@@ -143,6 +147,35 @@ const PageSettings = ({
                   }
                   placeholder="Shown in search results and social previews"
                 />
+              </div>
+              <div className="flex flex-col gap-y-2">
+                <Label size="small">Social image</Label>
+                <MediaField
+                  value={draft.seoImage}
+                  onChange={(value) => update("seoImage", value)}
+                />
+                <Text size="small" className="text-ui-fg-muted">
+                  Used in link previews. Falls back to the first image on the
+                  page.
+                </Text>
+              </div>
+              <div className="flex items-start gap-x-3">
+                <Checkbox
+                  id="cms-seo-noindex"
+                  checked={draft.noindex}
+                  onCheckedChange={(checked) =>
+                    update("noindex", checked === true)
+                  }
+                />
+                <div className="flex flex-col gap-y-1">
+                  <Label htmlFor="cms-seo-noindex" size="small">
+                    Hide from search engines
+                  </Label>
+                  <Text size="small" className="text-ui-fg-muted">
+                    The page stays live, but search engines are asked not to
+                    index it and it is left out of the sitemap.
+                  </Text>
+                </div>
               </div>
             </div>
           </div>

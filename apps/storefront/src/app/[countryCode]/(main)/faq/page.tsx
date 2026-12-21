@@ -2,13 +2,21 @@ import { Metadata } from "next"
 
 import ContentPage from "@modules/pages/components/content-page"
 import { faqPage } from "@modules/pages/content"
+import { getRegionalAlternates } from "@lib/util/seo"
 
 export const dynamic = "force-static"
 export const revalidate = 60
 
-export const metadata: Metadata = {
-  title: faqPage.title,
-  description: faqPage.description,
+export async function generateMetadata(props: {
+  params: Promise<{ countryCode: string }>
+}): Promise<Metadata> {
+  const { countryCode } = await props.params
+
+  return {
+    title: faqPage.title,
+    description: faqPage.description,
+    alternates: await getRegionalAlternates(countryCode, "faq"),
+  }
 }
 
 export default function FaqPage() {

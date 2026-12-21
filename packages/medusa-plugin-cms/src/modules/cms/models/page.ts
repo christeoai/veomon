@@ -17,6 +17,8 @@ const Page = model.define("cms_page", {
   status: model.enum(PageStatus).default(PageStatus.DRAFT),
   seo_title: model.text().nullable(),
   seo_description: model.text().nullable(),
+  seo_image: model.text().nullable(),
+  noindex: model.boolean().default(false),
   published_at: model.dateTime().nullable(),
 })
 

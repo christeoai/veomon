@@ -8,10 +8,12 @@ import Promises from "@modules/home/components/promises"
 import { getCmsHomePage } from "@lib/data/cms"
 import { listProducts } from "@lib/data/products"
 import { getRegion, listRegions } from "@lib/data/regions"
-import { toJsonLd } from "@lib/util/product-structured-data"
-import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
+import { toJsonLd } from "@lib/util/json-ld"
+import { getRegionalAlternates } from "@lib/util/seo"
+import { getSiteOrigin, STORE_NAME } from "@lib/util/site"
 import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
 import CmsPageView from "@modules/cms/components/cms-page"
+import { getCmsPageImage } from "@modules/cms/lib/blocks"
 
 export const dynamic = "force-static"
 export const revalidate = 60
@@ -20,33 +22,35 @@ export async function generateMetadata(props: {
   params: Promise<{ countryCode: string }>
 }): Promise<Metadata> {
   const { countryCode } = await props.params
-  const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
-  const cmsHome = await getCmsHomePage()
+  const [cmsHome, alternates] = await Promise.all([
+    getCmsHomePage(),
+    getRegionalAlternates(countryCode),
+  ])
 
   if (cmsHome) {
+    const title = cmsHome.seo_title || cmsHome.title
+    const description = cmsHome.seo_description ?? undefined
+    const image = getCmsPageImage(cmsHome)
+
     return {
-      title: cmsHome.seo_title || cmsHome.title,
-      description: cmsHome.seo_description ?? undefined,
-      alternates: { canonical: `${origin}/${countryCode}` },
+      title,
+      description,
+      alternates,
+      robots: cmsHome.noindex ? { index: false, follow: true } : undefined,
+      openGraph: {
+        type: "website",
+        title,
+        description,
+        url: alternates.canonical,
+        ...(image ? { images: [image] } : {}),
+      },
     }
   }
 
   return {
-    title: "Demo Store — Fine everyday jewellery",
     description:
       "Gold-plated earrings, layered necklaces, stacking rings and slim bracelets. Designed in small batches, made to be worn every day.",
-    alternates: {
-      canonical: `${origin}/${countryCode}`,
-      languages: {
-        ...Object.fromEntries(
-          listCountryCodes(regions).map((code) => [
-            `en-${code.toUpperCase()}`,
-            `${origin}/${code}`,
-          ])
-        ),
-        "x-default": origin,
-      },
-    },
+    alternates,
   }
 }
 

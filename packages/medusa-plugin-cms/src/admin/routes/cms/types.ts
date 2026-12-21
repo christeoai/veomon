@@ -19,6 +19,8 @@ export interface CmsPage {
   status: CmsPageStatus
   seo_title?: string | null
   seo_description?: string | null
+  seo_image?: string | null
+  noindex?: boolean
   published_at?: string | null
   created_at?: string | null
   updated_at?: string | null

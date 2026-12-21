@@ -1,6 +1,7 @@
 import { Metadata } from "next"
 
 import { getStorePolicies } from "@lib/data/store-policies"
+import { getRegionalAlternates } from "@lib/util/seo"
 import ContentPage, {
   ContentParagraph,
   ContentSectionBlock,
@@ -11,9 +12,16 @@ import { ShippingSummary } from "@modules/policies/templates"
 export const dynamic = "force-static"
 export const revalidate = 60
 
-export const metadata: Metadata = {
-  title: shippingPage.title,
-  description: shippingPage.description,
+export async function generateMetadata(props: {
+  params: Promise<{ countryCode: string }>
+}): Promise<Metadata> {
+  const { countryCode } = await props.params
+
+  return {
+    title: shippingPage.title,
+    description: shippingPage.description,
+    alternates: await getRegionalAlternates(countryCode, "shipping"),
+  }
 }
 
 export default async function ShippingPage(props: {

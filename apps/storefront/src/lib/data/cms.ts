@@ -30,6 +30,8 @@ export type CmsPage = {
   content_json: CmsPageContent | null
   seo_title?: string | null
   seo_description?: string | null
+  seo_image?: string | null
+  noindex?: boolean | null
   published_at?: string | null
   updated_at?: string | null
 }
@@ -38,6 +40,7 @@ export type CmsPageSummary = {
   id: string
   title: string
   slug: string
+  noindex?: boolean | null
   published_at?: string | null
   updated_at?: string | null
 }

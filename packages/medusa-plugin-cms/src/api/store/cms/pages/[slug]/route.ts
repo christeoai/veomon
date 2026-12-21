@@ -14,6 +14,8 @@ const PUBLISHED_FIELDS = [
   "content_json",
   "seo_title",
   "seo_description",
+  "seo_image",
+  "noindex",
   "published_at",
   "updated_at",
 ]

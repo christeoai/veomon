@@ -2,11 +2,19 @@ import { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { getRegion } from "@lib/data/regions"
+import { getRegionalAlternates } from "@lib/util/seo"
 import StoreTemplate from "@modules/store/templates"
 
-export const metadata: Metadata = {
-  title: "Store",
-  description: "Explore all of our products.",
+export async function generateMetadata(props: {
+  params: Promise<{ countryCode: string }>
+}): Promise<Metadata> {
+  const { countryCode } = await props.params
+
+  return {
+    title: "Store",
+    description: "Explore all of our products.",
+    alternates: await getRegionalAlternates(countryCode, "store"),
+  }
 }
 
 export default async function StorePage(props: {

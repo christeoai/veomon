@@ -1,11 +1,16 @@
 import { getBaseURL } from "@lib/util/env"
 import { GUEST_ACCESS_EARLY_SCRIPT } from "@lib/util/guest-access-token"
 import CookieConsentBanner from "@modules/layout/components/cookie-consent"
+import { STORE_NAME } from "@lib/util/site"
 import { Metadata } from "next"
 import "styles/globals.css"
 
 export const metadata: Metadata = {
   metadataBase: new URL(getBaseURL()),
+  title: {
+    default: "Demo Store — Fine everyday jewellery",
+    template: `%s | ${STORE_NAME}`,
+  },
 }
 
 export default function RootLayout(props: { children: React.ReactNode }) {

@@ -6,13 +6,21 @@ import ContentPage, {
   ContentSectionBlock,
 } from "@modules/pages/components/content-page"
 import { returnsPage } from "@modules/pages/content"
+import { getRegionalAlternates } from "@lib/util/seo"
 
 export const dynamic = "force-static"
 export const revalidate = 60
 
-export const metadata: Metadata = {
-  title: returnsPage.title,
-  description: returnsPage.description,
+export async function generateMetadata(props: {
+  params: Promise<{ countryCode: string }>
+}): Promise<Metadata> {
+  const { countryCode } = await props.params
+
+  return {
+    title: returnsPage.title,
+    description: returnsPage.description,
+    alternates: await getRegionalAlternates(countryCode, "returns"),
+  }
 }
 
 export default async function ReturnsPage(props: {

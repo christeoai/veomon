@@ -24,6 +24,8 @@ const PAGE_FIELDS = [
   "status",
   "seo_title",
   "seo_description",
+  "seo_image",
+  "noindex",
   "published_at",
   "created_at",
   "updated_at",

@@ -22,6 +22,8 @@ export interface CreateCmsPageInput {
   status?: PageStatus
   seo_title?: string | null
   seo_description?: string | null
+  seo_image?: string | null
+  noindex?: boolean
   published_at?: string | Date | null
 }
 

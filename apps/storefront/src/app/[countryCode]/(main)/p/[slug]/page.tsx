@@ -1,7 +1,9 @@
 import { getCmsPage } from "@lib/data/cms"
 import { getRegion } from "@lib/data/regions"
-import { getSiteOrigin, STORE_NAME } from "@lib/util/site"
+import { getRegionalAlternates } from "@lib/util/seo"
+import { STORE_NAME } from "@lib/util/site"
 import CmsPageView from "@modules/cms/components/cms-page"
+import { getCmsPageImage } from "@modules/cms/lib/blocks"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 
@@ -19,21 +21,26 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: "Page not found" }
   }
 
-  const origin = await getSiteOrigin()
-  const url = `${origin}/${countryCode}/p/${page.slug}`
+  const alternates = await getRegionalAlternates(
+    countryCode,
+    `p/${page.slug}`
+  )
   const title = page.seo_title || page.title
   const description =
     page.seo_description || `${page.title} | ${STORE_NAME}`
+  const image = getCmsPageImage(page)
 
   return {
     title,
     description,
-    alternates: { canonical: url },
+    alternates,
+    robots: page.noindex ? { index: false, follow: true } : undefined,
     openGraph: {
       type: "website",
       title,
       description,
-      url,
+      url: alternates.canonical,
+      ...(image ? { images: [image] } : {}),
     },
   }
 }

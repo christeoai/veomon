@@ -22,6 +22,8 @@ export const createPageSchema = z.object({
   status: z.enum(["draft", "published"]).optional(),
   seo_title: nullableString,
   seo_description: nullableString,
+  seo_image: nullableString,
+  noindex: z.boolean().optional(),
   published_at: z.string().datetime().nullish(),
 })
 

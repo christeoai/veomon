@@ -12,7 +12,7 @@ export async function GET(
 
   const { data, metadata } = await query.graph({
     entity: "cms_page",
-    fields: ["id", "title", "slug", "published_at", "updated_at"],
+    fields: ["id", "title", "slug", "noindex", "published_at", "updated_at"],
     filters: { status: "published" },
     pagination: { take: 100, skip: 0, order: { created_at: "DESC" } },
   })

@@ -1,6 +1,8 @@
 import { getBlogPost, listBlogPosts } from "@lib/data/blog"
 import { listProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
+import { getRegionalAlternates } from "@lib/util/seo"
+import { toJsonLd } from "@lib/util/json-ld"
 import { getSiteOrigin, STORE_NAME } from "@lib/util/site"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { Text } from "@modules/common/components/ui"
@@ -43,8 +45,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: "Article not found" }
   }
 
-  const origin = await getSiteOrigin()
-  const url = `${origin}/${countryCode}/blog/${post.slug}`
+  const alternates = await getRegionalAlternates(
+    countryCode,
+    `blog/${post.slug}`
+  )
   const title = post.seo_title || post.title
   const description =
     post.seo_description || post.excerpt || `${post.title} | ${STORE_NAME}`
@@ -52,14 +56,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: {
-      canonical: url,
-    },
+    alternates,
     openGraph: {
       type: "article",
       title,
       description,
-      url,
+      url: alternates.canonical,
       images: post.cover_image ? [post.cover_image] : [],
       publishedTime: post.published_at ?? undefined,
       modifiedTime: post.updated_at ?? undefined,
@@ -133,7 +135,7 @@ export default async function BlogPostPage(props: Props) {
     <article className="content-container py-8 small:py-12">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
       />
 
       <header className="mx-auto flex w-full max-w-4xl flex-col gap-y-6">

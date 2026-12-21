@@ -81,6 +81,8 @@ export const updatePageStep = createStep(
       status: previous.status,
       seo_title: previous.seo_title,
       seo_description: previous.seo_description,
+      seo_image: previous.seo_image,
+      noindex: previous.noindex,
       published_at: previous.published_at,
     } as never)
   }

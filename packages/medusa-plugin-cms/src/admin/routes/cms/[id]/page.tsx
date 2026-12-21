@@ -21,6 +21,8 @@ const toSettings = (page: CmsPage): PageSettingsValues => ({
   slug: page.slug,
   seoTitle: page.seo_title ?? "",
   seoDescription: page.seo_description ?? "",
+  seoImage: page.seo_image ?? "",
+  noindex: page.noindex ?? false,
   status: page.status,
 })
 
@@ -48,6 +50,8 @@ const Editor = ({ page }: { page: CmsPage }) => {
           slug: values.slug,
           seo_title: values.seoTitle || null,
           seo_description: values.seoDescription || null,
+          seo_image: values.seoImage || null,
+          noindex: values.noindex,
           status: values.status,
         },
       })
