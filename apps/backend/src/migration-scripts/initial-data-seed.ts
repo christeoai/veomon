@@ -1,5 +1,6 @@
 import { MedusaContainer } from "@medusajs/framework";
 import { DEFAULT_REGION_STORE_POLICIES } from "../lib/region-store-policies";
+import { seedBackendUrl } from "../lib/seed-backend-url";
 import {
   ContainerRegistrationKeys,
   ModuleRegistrationName,
@@ -35,6 +36,12 @@ export default async function initial_data_seed({
   const fulfillmentModuleService = container.resolve(
     ModuleRegistrationName.FULFILLMENT
   );
+
+  // Product images live in `apps/backend/static/products/`, so the seed needs no
+  // network and the files ship with the repository.
+  const backendUrl = seedBackendUrl();
+  const productImage = (file: string) =>
+    `${backendUrl}/static/products/${file}`;
 
   const countries = ["gb", "de", "dk", "se", "fr", "es", "it"];
 
@@ -359,16 +366,16 @@ export default async function initial_data_seed({
           shipping_profile_id: shippingProfile.id,
           images: [
             {
-              url: "https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-black-front.png",
+              url: productImage("tee-black-front.png"),
             },
             {
-              url: "https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-black-back.png",
+              url: productImage("tee-black-back.png"),
             },
             {
-              url: "https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-white-front.png",
+              url: productImage("tee-white-front.png"),
             },
             {
-              url: "https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-white-back.png",
+              url: productImage("tee-white-back.png"),
             },
           ],
           options: [
@@ -540,10 +547,10 @@ export default async function initial_data_seed({
           shipping_profile_id: shippingProfile.id,
           images: [
             {
-              url: "https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatshirt-vintage-front.png",
+              url: productImage("sweatshirt-vintage-front.png"),
             },
             {
-              url: "https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatshirt-vintage-back.png",
+              url: productImage("sweatshirt-vintage-back.png"),
             },
           ],
           options: [{ id: sizeOption.id }],
@@ -636,10 +643,10 @@ export default async function initial_data_seed({
           shipping_profile_id: shippingProfile.id,
           images: [
             {
-              url: "https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatpants-gray-front.png",
+              url: productImage("sweatpants-gray-front.png"),
             },
             {
-              url: "https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatpants-gray-back.png",
+              url: productImage("sweatpants-gray-back.png"),
             },
           ],
           options: [{ id: sizeOption.id }],
@@ -732,10 +739,10 @@ export default async function initial_data_seed({
           shipping_profile_id: shippingProfile.id,
           images: [
             {
-              url: "https://medusa-public-images.s3.eu-west-1.amazonaws.com/shorts-vintage-front.png",
+              url: productImage("shorts-vintage-front.png"),
             },
             {
-              url: "https://medusa-public-images.s3.eu-west-1.amazonaws.com/shorts-vintage-back.png",
+              url: productImage("shorts-vintage-back.png"),
             },
           ],
           options: [{ id: sizeOption.id }],

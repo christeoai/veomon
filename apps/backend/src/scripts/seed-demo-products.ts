@@ -22,6 +22,8 @@ import {
 } from '@medusajs/framework/utils'
 import type { ExecArgs } from '@medusajs/framework/types'
 
+import { seedBackendUrl } from '../lib/seed-backend-url'
+
 const PRODUCT_COUNT = 50
 const HANDLE_PREFIX = 'demo'
 /** Products are created in batches so one failure doesn't roll back all 50. */
@@ -81,14 +83,17 @@ const EXTRA_OPTIONS = [
   { title: 'Sleeve', values: ['Short', 'Long'] },
 ]
 
-/** Real Medusa demo images, so the grid isn't full of placeholders. */
-const IMAGES = [
-  'https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-black-front.png',
-  'https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-white-front.png',
-  'https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatshirt-vintage-front.png',
-  'https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatpants-gray-front.png',
-  'https://medusa-public-images.s3.eu-west-1.amazonaws.com/shorts-vintage-front.png',
-  'https://medusa-public-images.s3.eu-west-1.amazonaws.com/coffee-mug.png',
+/**
+ * Demo images live in `apps/backend/static/products/`, so the seed needs no
+ * network and the files ship with the repository.
+ */
+const IMAGE_FILES = [
+  'tee-black-front.png',
+  'tee-white-front.png',
+  'sweatshirt-vintage-front.png',
+  'sweatpants-gray-front.png',
+  'shorts-vintage-front.png',
+  'coffee-mug.png',
 ]
 
 type SharedOption = { id: string; title: string; values: string[] }
@@ -97,6 +102,10 @@ export default async function seedDemoProducts({ container }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const random = makeRandom(20260831)
+  const backendUrl = seedBackendUrl()
+  const images = IMAGE_FILES.map(
+    (file) => `${backendUrl}/static/products/${file}`
+  )
 
   const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)]
   const pickSome = <T>(items: T[], max: number): T[] => {
@@ -291,7 +300,7 @@ export default async function seedDemoProducts({ container }: ExecArgs) {
     const collection = pick(allCollections)
     const chosenTags = pickSome(allTags, 3)
     const chosenCategories = pickSome(categories, 2)
-    const thumbnail = pick(IMAGES)
+    const thumbnail = pick(images)
     const basePrice = 10 + Math.floor(random() * 90)
 
     products.push({
