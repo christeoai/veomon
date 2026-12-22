@@ -29,11 +29,17 @@ const SOURCE_CURRENCY = "eur"
 const UK_SHIPPING_RATE = 10
 const SEARCH_INGEST_CHUNK_SIZE = 25
 
+// Price set rows returned by `listPriceSets` carry `price_list_id` at runtime,
+// but the published DTO leaves that column out.
 type PriceRow = {
   id: string
-  currency_code: string
-  amount: number | string
+  currency_code?: string | null
+  amount?: number | string | null
   price_list_id?: string | null
+}
+
+function asPriceRows(prices: unknown): PriceRow[] {
+  return Array.isArray(prices) ? (prices as PriceRow[]) : []
 }
 
 /** Keeps every existing base price and adds or updates the GBP amount. */
@@ -242,7 +248,7 @@ export default async function setupUkRegion({ container }: ExecArgs) {
   for (const variant of variants) {
     const priceSetId = priceSetByVariant.get(variant.id)
     const prices = priceSetId
-      ? (variantPriceSetById.get(priceSetId)?.prices ?? [])
+      ? asPriceRows(variantPriceSetById.get(priceSetId)?.prices)
       : []
     const eurPrice = prices.find(
       (price) => price.currency_code === SOURCE_CURRENCY && !price.price_list_id
@@ -311,7 +317,7 @@ export default async function setupUkRegion({ container }: ExecArgs) {
   for (const option of shippingOptions) {
     const priceSetId = priceSetByShippingOption.get(option.id)
     const prices = priceSetId
-      ? (shippingPriceSetById.get(priceSetId)?.prices ?? [])
+      ? asPriceRows(shippingPriceSetById.get(priceSetId)?.prices)
       : []
 
     if (!needsGbpPrice(prices, UK_SHIPPING_RATE)) {

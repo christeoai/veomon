@@ -344,6 +344,15 @@ STALE_CART_DAYS=30
 # 单次运行最多删多少个，剩下的等下一次调度，默认 2000。
 STALE_CART_MAX_PER_RUN=2000
 
+# ---------- 错误监控（OpenTelemetry） ----------
+# 留空则完全不上报，也不影响性能。填写后，失败的 HTTP 请求和失败的
+# workflow step 会作为 error span 上报。变量含义、前台配置和验证方法见第 5.2 节。
+OTEL_EXPORTER_OTLP_ENDPOINT=
+OTEL_EXPORTER_OTLP_HEADERS=
+OTEL_SERVICE_NAME=veomon-backend
+# 可选：设成 console 时把 span 打印到进程日志，不发往远端（用于快速确认）。
+OTEL_TRACES_EXPORTER=
+
 # ---------- 其它 ----------
 DB_NAME=veomon
 ```
@@ -442,6 +451,87 @@ pm2 reload veomon-worker --update-env
 1. 重启后看日志，确认没有存储配置错误。
 2. 在 Admin → Digital Downloads 创建测试 release，上传一个小文件。R2 bucket 里应出现 `<prefix>/uploads/...` 对象，Admin 显示上传完成。
 3. 发布 release，用测试订单走一遍游客下载，确认文件字节和 SHA-256 与上传文件一致。
+
+### 5.2 错误监控（OpenTelemetry）
+
+后端已接入 OpenTelemetry：失败的 HTTP 请求、失败的 workflow step，以及数据库查询、远程查询和缓存操作都会形成 span。默认关闭，只有配置了 `OTEL_EXPORTER_OTLP_ENDPOINT` 才启用。
+
+**接收端**
+
+任何支持 OTLP/HTTP 的服务都行，例如 Grafana Tempo / Alloy、Sentry、Honeycomb，或自建 OpenTelemetry Collector。按服务的文档拿到基础 endpoint（导出器自己会加 `/v1/traces`）和鉴权头。
+
+**后端变量（第 5 节的 `apps/backend/.env`）**
+
+```dotenv
+# 接收端基础地址；留空则完全不上报
+OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp.example.com
+# 接收端要求鉴权时填，格式 key=value，多组用逗号分隔
+OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer <token>
+# 在监控界面里区分进程和服务
+OTEL_SERVICE_NAME=veomon-backend
+# 可选：设成 console 时打印到进程日志，不发往远端（见下面的快速确认）
+OTEL_TRACES_EXPORTER=
+```
+
+**前台变量（第 9 节的 `apps/storefront/.env.production`）**
+
+```dotenv
+OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp.example.com
+OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer <token>
+OTEL_SERVICE_NAME=veomon-storefront
+```
+
+前台这三个值在**运行时**读取，不需要重新 `build`。前台还会把每个服务端错误写成一行 JSON 到进程日志，即使不配 endpoint 也保留这一行。
+
+**生效步骤：两个后端进程都要重载**
+
+1. 修改 `apps/backend/.env`。
+2. 同步到构建目录。`medusa start` 从 `.medusa/server` 启动，只改 `.env` 不会生效。
+3. 重载 **API 和 worker 两个**进程。漏掉 worker，定时任务和订阅者就不会上报。
+
+```bash
+cd /www/wwwroot/veomon/apps/backend
+cp .env .medusa/server/.env.production
+chmod 600 .medusa/server/.env.production
+
+cd /www/wwwroot/veomon
+pm2 reload veomon-backend --update-env
+pm2 reload veomon-worker --update-env
+```
+
+前台改完 `.env.production` 后同样要重载：
+
+```bash
+cd /www/wwwroot/veomon
+pm2 reload veomon-storefront --update-env
+```
+
+**快速确认服务器上已经有数据上报**
+
+1. 先确认进程内的追踪在跑，这一步不依赖接收端。把 `OTEL_TRACES_EXPORTER=console` 写进 `.env`，同步并重载两个进程，再发一次请求：
+
+```bash
+curl -s -o /dev/null http://127.0.0.1:9000/health
+pm2 logs veomon-backend --lines 50 --nostream | grep -E "name: 'GET'|http.request.method"
+```
+
+能看到 `GET` span 就说明采集正常。确认完把 `OTEL_TRACES_EXPORTER` 清空，再同步、重载一次。
+
+2. 配好 endpoint 并重载后，再发一次请求，然后在监控服务里按 `service.name = veomon-backend` 查最近的 trace，通常 1 分钟内出现。没有数据时按顺序查：`.medusa/server/.env.production` 里有没有这几个变量；`pm2 env <进程id> | grep OTEL` 里有没有值；`curl -I <endpoint>` 能否从服务器访问（443 出站）；`pm2 logs veomon-backend --lines 100 --nostream` 里有没有导出失败的错误。
+
+3. worker 没有 HTTP 路由，只在跑定时任务、事件订阅者或工作流时产生 span，所以它可能比 API 晚出现。想马上验证，等一次购物车清理任务，或在后台做一次会走 workflow 的操作（例如保存商品）。
+
+4. 前台：让一个页面返回 500 后，日志会多一行 `request_error` 的 JSON，监控服务里也会出现 `service.name = veomon-storefront` 的 error span：
+
+```bash
+pm2 logs veomon-storefront --lines 50 --nostream | grep request_error
+```
+
+说明：
+
+- `OTEL_EXPORTER_OTLP_HEADERS` 里通常带 token，`.env` 和 `.medusa/server/.env.production` 都要保持 `chmod 600`。
+- 只配 endpoint、不配 headers，接收端会拒绝请求，表现为日志里的导出失败，不会影响店铺访问。
+- API 和 worker 读同一份 `.env`，默认都用 `veomon-backend`，所以监控里算同一个服务。想分开看，在第 7 节 worker 的 PM2 `env` 里加 `OTEL_SERVICE_NAME: "veomon-worker"`（PM2 的 `env` 优先于 `.env`），再 `pm2 reload veomon-worker --update-env`。
 
 ---
 
@@ -916,6 +1006,12 @@ REVALIDATE_SECRET=<与后端一致>
 # 可选：商品图放在 S3 兼容存储时，允许 next/image 加载该主机（两个一起填）
 # MEDUSA_CLOUD_S3_HOSTNAME=
 # MEDUSA_CLOUD_S3_PATHNAME=
+
+# 可选：错误监控。运行时读取，改完重载即可，不需要重新 build。
+# 变量含义与验证方法见第 5.2 节。
+# OTEL_EXPORTER_OTLP_ENDPOINT=
+# OTEL_EXPORTER_OTLP_HEADERS=
+# OTEL_SERVICE_NAME=veomon-storefront
 ```
 
 注意：
