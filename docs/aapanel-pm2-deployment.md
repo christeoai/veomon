@@ -530,8 +530,62 @@ pm2 logs veomon-storefront --lines 50 --nostream | grep request_error
 说明：
 
 - `OTEL_EXPORTER_OTLP_HEADERS` 里通常带 token，`.env` 和 `.medusa/server/.env.production` 都要保持 `chmod 600`。
-- 只配 endpoint、不配 headers，接收端会拒绝请求，表现为日志里的导出失败，不会影响店铺访问。
+- 只有在接收端要求 token 时才需要 headers。这种情况不填 headers 会被拒绝，表现为日志里的导出失败，不会影响店铺访问。
 - API 和 worker 读同一份 `.env`，默认都用 `veomon-backend`，所以监控里算同一个服务。想分开看，在第 7 节 worker 的 PM2 `env` 里加 `OTEL_SERVICE_NAME: "veomon-worker"`（PM2 的 `env` 优先于 `.env`），再 `pm2 reload veomon-worker --update-env`。
+
+### 5.3 接入一个接收端：Grafana Cloud（示例）
+
+第 5.2 节的变量默认都是空的，不填就不会有任何上报。下面用一个具体接收端走一遍：Grafana Cloud 有免费层，接入后按 `service.name` 就能在 Explore 里查 trace。
+
+**1. 拿到三个值**
+
+1. 登录 https://grafana.com/auth/sign-in 。这是 grafana.com 门户，不是 `<你的stack>.grafana.net`。
+2. 在组织的 Overview 里找到你的 stack，点 **OpenTelemetry** 卡片上的 **Configure**。
+3. 这个页面给出：
+   - **OTLP Endpoint**，形如 `https://otlp-gateway-prod-eu-west-2.grafana.net/otlp`（区域按你的 stack 而定）。它只是基础地址，导出器自己会加 `/v1/traces`，不要填成以 `/v1/traces` 结尾的地址。
+   - **Instance ID**，一串数字，作为 Basic 认证的用户名。
+   - 生成 token（access policy token）时勾上写入 trace 的权限；token 只显示一次，立刻存好。
+
+**2. 拼出认证头**
+
+Basic 认证的值是 `<Instance ID>:<token>` 的 base64，去掉换行：
+
+```bash
+printf '%s' '<Instance ID>:<token>' | base64 | tr -d '\n'
+```
+
+**3. 填进两端的环境变量**
+
+后端 `apps/backend/.env`：
+
+```dotenv
+OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-<你的区域>.grafana.net/otlp
+OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic <上一步的 base64>
+OTEL_SERVICE_NAME=veomon-backend
+```
+
+前台 `apps/storefront/.env.production` 填同样的 endpoint 和 headers，只把 `OTEL_SERVICE_NAME` 改成 `veomon-storefront`。采样比例和数据库 span 开关只影响后端；后端那两项保持 5.2 节的默认值即可。
+
+`OTEL_EXPORTER_OTLP_HEADERS` 的值里有一个空格（`Basic` 后面那个）。日志里如果出现 `Header format invalid`，把空格换成 `%20`。
+
+**4. 生效并确认**
+
+按 5.2 节同步 `.env` 到构建目录，重载两个后端进程和前台。然后访问一次店铺首页和 `http://127.0.0.1:9000/health`，在 Grafana 里：
+
+- 打开 **Explore**，数据源选 Tempo（或 Traces Drilldown），按 `service.name = veomon-backend` 查最近的 trace。
+- 一分钟内看不到数据时，先按 5.2 节第 2 步排查。最常见的原因是 headers 填错，或服务器访问不到 `otlp-gateway-*.grafana.net:443`：
+
+```bash
+curl -sI https://otlp-gateway-<你的区域>.grafana.net/otlp | head -1
+```
+
+只要返回了一行状态（例如 `401`）就说明网络可达，认证对错看变量本身；连接超时才是出站被挡。
+
+说明：
+
+- 不需要设 `OTEL_EXPORTER_OTLP_PROTOCOL`。本项目用的是 OTLP/HTTP 导出器，协议已经固定。
+- endpoint 或 token 填错只会让导出失败，错误写在进程日志里，不影响店铺访问。
+- 以后换接收端（例如换成 Sentry 或自建 Collector）只需改这两个变量并重载，代码不用动。
 
 ---
 
