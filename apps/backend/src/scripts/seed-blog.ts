@@ -14,6 +14,8 @@ import {
   Modules,
 } from "@medusajs/framework/utils"
 
+import { seedBackendUrl } from "../lib/seed-backend-url"
+
 type BlogService = {
   listBlogCategories: (filters: Record<string, unknown>) => Promise<{ id: string }[]>
   listBlogPosts: (
@@ -113,9 +115,7 @@ export default async function seedBlog({ container }: ExecArgs) {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const link = container.resolve(ContainerRegistrationKeys.LINK)
   const blog = container.resolve("blog") as BlogService
-  const backendUrl = (
-    process.env.MEDUSA_BACKEND_URL ?? "http://localhost:9000"
-  ).replace(/\/$/, "")
+  const backendUrl = seedBackendUrl()
 
   const categoryIds = new Map<string, string>()
 

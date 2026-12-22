@@ -25,6 +25,8 @@ import {
 } from "@medusajs/framework/utils"
 import type { ExecArgs } from "@medusajs/framework/types"
 
+import { seedBackendUrl } from "../lib/seed-backend-url"
+
 /** Starter demo products (clothing plus a cache probe) to remove. */
 const REMOVED_HANDLES = [
   "shorts",
@@ -178,9 +180,7 @@ function isSearchIndexUnavailableError(error: unknown): boolean {
 export default async function seedAccessories({ container }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
-  const backendUrl = (
-    process.env.MEDUSA_BACKEND_URL ?? "http://localhost:9000"
-  ).replace(/\/$/, "")
+  const backendUrl = seedBackendUrl()
 
   // ---- Prerequisites -------------------------------------------------------
 
