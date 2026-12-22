@@ -1,10 +1,12 @@
 /**
  * Demo blog content. Creates two categories, two published posts and links
- * them to the first products in the catalogue.
+ * them to the first products in the catalogue. Cover images live in
+ * `apps/backend/static/blog/`.
  *
  *   pnpm --filter @dtc/backend run seed:blog
  *
- * Re-running is a no-op for content that already exists (matched by handle/slug).
+ * Re-running does not change content that already exists (matched by
+ * handle/slug), but it does point an existing post at its local cover image.
  */
 import type { ExecArgs } from "@medusajs/framework/types"
 import {
@@ -14,9 +16,12 @@ import {
 
 type BlogService = {
   listBlogCategories: (filters: Record<string, unknown>) => Promise<{ id: string }[]>
-  listBlogPosts: (filters: Record<string, unknown>) => Promise<{ id: string }[]>
+  listBlogPosts: (
+    filters: Record<string, unknown>
+  ) => Promise<{ id: string; cover_image?: string | null }[]>
   createBlogCategories: (data: Record<string, unknown>) => Promise<{ id: string }>
   createBlogPosts: (data: Record<string, unknown>) => Promise<{ id: string }>
+  updateBlogPosts: (data: Record<string, unknown>) => Promise<unknown>
 }
 
 const CATEGORIES = [
@@ -41,8 +46,7 @@ const POSTS = [
     categoryHandle: "style-guides",
     excerpt:
       "One tee, five outfits. Our stylists break down the looks we keep coming back to.",
-    coverImage:
-      "https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-black-front.png",
+    coverImage: "blog/five-ways-to-style-the-everyday-tee.png",
     featured: true,
     content: `## Start with the fit
 
@@ -82,8 +86,7 @@ derbies.`,
     categoryHandle: "product-stories",
     excerpt:
       "Temperature regulation, softness and a lower environmental footprint: a closer look at our merino.",
-    coverImage:
-      "https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatshirt-vintage-front.png",
+    coverImage: "blog/why-we-chose-merino-for-winter-layers.png",
     featured: false,
     content: `## A fibre that works with the body
 
@@ -110,6 +113,9 @@ export default async function seedBlog({ container }: ExecArgs) {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const link = container.resolve(ContainerRegistrationKeys.LINK)
   const blog = container.resolve("blog") as BlogService
+  const backendUrl = (
+    process.env.MEDUSA_BACKEND_URL ?? "http://localhost:9000"
+  ).replace(/\/$/, "")
 
   const categoryIds = new Map<string, string>()
 
@@ -140,11 +146,18 @@ export default async function seedBlog({ container }: ExecArgs) {
 
   for (const post of POSTS) {
     const existing = await blog.listBlogPosts({ slug: post.slug })
+    const coverImage = `${backendUrl}/static/${post.coverImage}`
     let postId: string
 
     if (existing.length) {
       postId = existing[0].id
-      logger.info(`Blog post "${post.slug}" already exists`)
+
+      if (existing[0].cover_image !== coverImage) {
+        await blog.updateBlogPosts({ id: postId, cover_image: coverImage })
+        logger.info(`Updated the cover image on "${post.slug}"`)
+      } else {
+        logger.info(`Blog post "${post.slug}" already exists`)
+      }
     } else {
       const created = await blog.createBlogPosts({
         title: post.title,
@@ -153,7 +166,7 @@ export default async function seedBlog({ container }: ExecArgs) {
         content: post.content,
         status: "published",
         featured: post.featured,
-        cover_image: post.coverImage,
+        cover_image: coverImage,
         seo_title: post.title,
         seo_description: post.excerpt,
         published_at: new Date(),
